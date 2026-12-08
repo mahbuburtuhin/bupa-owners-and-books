@@ -829,18 +829,22 @@ All server checks should pass at 100% coverage.
 
 ## Step 16 — Final review and submission (no new features)
 
-- [ ] `npm run validate` and `npm run test:e2e` pass locally, and CI is green.
-- [ ] `npm audit --omit=dev` shows no high or critical issues.
-- [ ] Manual check against the brief:
-  - [ ] Get Books shows everything, grouped and sorted.
-  - [ ] Hardcover only changes the headings and the lists.
-  - [ ] The blue is #0079c8.
-  - [ ] The layout switches at 600px.
-  - [ ] It's a React app.
-  - [ ] The assumptions are documented.
-- [ ] Lighthouse accessibility score is at least 95, and the app works with keyboard only.
-- [ ] No `console.log`, TODOs, secrets or committed `.env` files.
-- [ ] The commit history reads as a story, with one commit per step.
-- [ ] Push to a **public GitHub repo**, or share it with the recruiter. Send the link to your recruitment contact.
+**Results (2026-12-08):**
 
-**Optional commit:** `chore(repo): final polish` (only if this step needed fixes).
+- [x] `npm run validate` and `npm run test:e2e` pass locally (251 unit and component tests, plus 28 e2e tests), and CI is green on GitHub, including the `live-smoke` job, which was triggered once by hand.
+- [x] `npm audit` shows 0 vulnerabilities, for both production and all dependencies.
+- [x] Manual check against the brief: Get Books, Hardcover only with its headings, #0079c8, the switch at 600px and 601px, a React app, and the assumptions all documented. Each is also covered by an e2e test.
+- [x] **Lighthouse** on the Docker stack: **100 in all four categories on mobile and desktop.**
+  - Accessibility was already 100.
+  - The review found and fixed three problems:
+    1. **A CSP violation from zod's eval probe.** `zodConfig.ts` now sets `jitless`, `vite preview` sends the production CSP (read from the nginx config), and an e2e test now fails on any CSP violation. Removing the fix made it fail.
+    2. **An invalid `robots.txt`**, which fell through to the SPA shell. A real file is now served.
+    3. **Mobile performance of 74.** The API client and zod now load on first use, so the initial bundle is 81 kB gzipped instead of 105 kB, and Total Blocking Time is 80 ms instead of 1,630 ms.
+- [x] Keyboard-only use: Tab, Enter and Space, plus focus after **Try again**. This is covered by component and e2e tests.
+- [x] No `console.log` or `debugger`, no TODOs, no secrets, and the only env file in git is `.env.example`.
+- [x] The commit history reads as a story. All commits pass the convention audit (scoped subject of 72 characters or fewer, bulleted body wrapped at 72, trailer), and fixes found later have their own `fix(…)` commits.
+- [ ] **Submission:** the repository is **private** at `github.com/mahbuburtuhin/bupa-owners-and-books`. Either invite the recruiter or reviewers as collaborators, or make it public, then send the link to the recruitment contact.
+
+**Open Dependabot PRs** (left for the owner to review and merge): **#1**, nginx 1.30 → 1.31, and **#2**, lint-staged 16 → 17 (major).
+
+**Commits:** `fix(web): stop zod's eval probe …`, `fix(web): serve a robots.txt …`, `perf(web): load zod and the API client on first use`, and `docs(readme): record the final review`.

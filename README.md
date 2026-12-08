@@ -204,14 +204,14 @@ example `LOG_LEVEL=debug docker compose up`.
 
 ## Testing
 
-| Layer                        | Tool                             | What it covers                                                                                                                                                                | Count |
-| ---------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| Contract                     | Vitest                           | Schemas: the filter's case handling, valid and invalid responses                                                                                                              | 18    |
-| Server unit and integration  | Vitest + `fastify.inject`        | Config, domain rules (against the brief's exact lists), the upstream client against **captured live failure responses**, the cache (fake clock), every HTTP status and header | 166   |
-| Web components and behaviour | Vitest + Testing Library + MSW 3 | Every UI state: idle, loading, results, empty, errors with retry, a failed refresh, and the retry policy                                                                      | 53    |
-| Web accessibility            | axe-core + user-event            | No axe violations in any state, landmarks, live regions, keyboard use, focus management                                                                                       | 13    |
-| End-to-end                   | Playwright (desktop and Pixel 7) | The production builds in a real browser: the flows, the layout at the breakpoint, WCAG 2.2 AA **including colour contrast**, upstream failures injected through the real BFF  | 26    |
-| Live smoke                   | Playwright, `@live`              | The real Bupa API, run weekly in CI                                                                                                                                           | 2     |
+| Layer                        | Tool                             | What it covers                                                                                                                                                                                                          | Count |
+| ---------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Contract                     | Vitest                           | Schemas: the filter's case handling, valid and invalid responses                                                                                                                                                        | 18    |
+| Server unit and integration  | Vitest + `fastify.inject`        | Config, domain rules (against the brief's exact lists), the upstream client against **captured live failure responses**, the cache (fake clock), every HTTP status and header                                           | 166   |
+| Web components and behaviour | Vitest + Testing Library + MSW 3 | Every UI state: idle, loading, results, empty, errors with retry, a failed refresh, and the retry policy                                                                                                                | 54    |
+| Web accessibility            | axe-core + user-event            | No axe violations in any state, landmarks, live regions, keyboard use, focus management                                                                                                                                 | 13    |
+| End-to-end                   | Playwright (desktop and Pixel 7) | The production builds in a real browser: the flows, the layout at the breakpoint, WCAG 2.2 AA **including colour contrast**, zero violations of the **production CSP**, upstream failures injected through the real BFF | 28    |
+| Live smoke                   | Playwright, `@live`              | The real Bupa API, run weekly in CI                                                                                                                                                                                     | 2     |
 
 - **Coverage:** shared, server and web are at **100%** of statements, branches, functions and
   lines. The thresholds (90/85/90/90, and 100% for the contract) are enforced, so builds
@@ -225,6 +225,9 @@ example `LOG_LEVEL=debug docker compose up`.
 
 ## Quality, security and accessibility
 
+- **Lighthouse**, on the production build (Docker): **100 in all four categories**
+  (Performance, Accessibility, Best Practices and SEO), on both mobile and desktop. The
+  API client and zod load on first use, which keeps the initial bundle to 81 kB gzipped.
 - **Strict TypeScript** everywhere (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`).
   ESLint 10 with typescript-eslint, `@eslint-react`, `jsx-a11y-x` and the Playwright rules,
   plus Prettier, run by a pre-commit hook ([ADR 0004](docs/adr/0004-eslint-10-with-maintained-react-plugins.md)).

@@ -1,0 +1,33 @@
+.categories {
+  display: flex;
+  flex-direction: var(--categories-direction);
+  align-items: var(--categories-align);
+  justify-content: center;
+  gap: var(--categories-gap);
+  transition: opacity 150ms ease-in;
+}
+
+/* Refreshing a list that is already shown. */
+.categories[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.notice {
+  margin-top: var(--space-4);
+}
+
+/* Read by screen readers, not displayed. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .categories {
+    transition: none;
+  }
+}

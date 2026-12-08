@@ -126,7 +126,7 @@ Layered so the domain logic stays pure and testable:
 - Accessibility:
   - semantic `<header>`/`<main>`/`<section aria-labelledby>`/`<ul>`
   - an `aria-live="polite"` results region
-  - `aria-pressed` on the active filter
+  - no `aria-pressed`, because the actions aren't toggles. The view is conveyed by the headings and a polite status summary (A21)
   - visible focus rings
   - colour contrast checked: white on #0079c8 is about 4.6:1, which passes AA
   - axe checks in the tests
@@ -187,7 +187,7 @@ Layered so the domain logic stays pure and testable:
   8. Owner names aren't displayed or returned (data minimisation).
   9. Upstream data is cached for a short TTL because it's static reference data.
   10. Mobile is ≤600px.
-- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26, 0011 CSS Modules and design tokens. Planned: 0012 TanStack Query.
+- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26, 0011 CSS Modules and design tokens. 0012 TanStack Query.
 - **CLAUDE.md**: commands and architecture for future Claude Code sessions (this completes the earlier `/init` request).
 
 ## Execution order (each step is one or more conventional commits)

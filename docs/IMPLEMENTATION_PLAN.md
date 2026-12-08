@@ -546,75 +546,88 @@ All server checks should pass at 100% coverage.
 
 ---
 
-## Step 10 — Web data fetching and UI states
+## Step 10 — Web data fetching, UI states and behaviour tests
 
-**Goal:** connect the UI to the BFF, with every state handled.
+**Goal:** connect the UI to the BFF with every state handled. The **behaviour tests ship with the feature** in this step, because the web coverage gate (90%) runs in `validate`.
 
 **Files:**
 
-- `src/api/booksApi.ts`, `src/api/ApiError.ts`
-- `src/hooks/useBooks.ts`
-- `src/components/StatusMessage/*`, `src/components/ErrorBoundary.tsx`
-- `App.tsx` updated
+- `src/api/{ApiError,booksApi,queryClient}.ts`, `src/hooks/useBooks.ts`
+- `src/components/{StatusMessage,BooksResults,ErrorBoundary}/*`, plus updates to `BookList` (empty state) and `App.tsx`
+- `main.tsx`: `ErrorBoundary` wrapping `QueryClientProvider`
+- tests: `src/test/{setup.ts,server.ts,fixtures.ts,render.tsx}`, `App.test.tsx`, `api/*.test.ts`, `ErrorBoundary.test.tsx`, `BooksResults.test.ts`
+- `docs/adr/0012-tanstack-query-for-server-state.md`, and assumptions A18 to A22
+
+**Dependencies:**
+
+- runtime: `@tanstack/react-query` and `zod`
+- dev: `msw` (v3) and `@testing-library/user-event`
+- Check `package.json` after installing, because of the dropped-dependency pitfall.
 
 **Details:**
 
-- `fetchBooks({ type, signal })` calls `GET /api/v1/books[?type=Hardcover]`.
-  - If the response isn't ok, it parses the problem+json and throws an `ApiError(status, title, requestId)`.
-  - It parses the body with `BooksResponseSchema`, so a contract mismatch throws an error that is shown to the user.
-- `useBooks(filter)` wraps `useQuery`:
-  - `queryKey: ['books', filter]`
-  - `enabled: filter !== null`
-  - `staleTime: 30_000`
-  - `retry`: up to 2 times, but not on 4xx errors
-- `App` state is `filter: 'all' | 'hardcover' | null`, starting at `null`.
-  - **Get Books** sets it to `'all'` and calls `refetch` if it was already `'all'`.
-  - **Hardcover only** sets it to `'hardcover'`.
-  - Set `aria-pressed` on the active control.
-- States:
-  - **Idle**: the prompt "Select _Get Books_ to see the list."
-  - **Loading**: a skeleton or "Loading books…" message, with `aria-busy`
-  - **Error**: a friendly message plus the reference ID, and a **Try again** button
-  - **Empty category**: "No books found."
-  - **Success**: the lists
-- Wrap the results region in `aria-live="polite"`. Wrap the whole app in `ErrorBoundary` and `QueryClientProvider`.
+- `fetchBooks(filter, signal)` builds `new URL('/api/v1/books', location.origin)`, adding `type=Hardcover` for the hardcover view.
+  - A network failure throws `ApiError('network')`. An abort rethrows the abort error.
+  - A non-2xx response throws `ApiError('http')` with `status`, `requestId` (from the problem body or the `x-request-id` header), and `title`, which is set **only** when the body is our Problem Details. The `message` stays technical, for example `HTTP 503 Service Unavailable`.
+  - A 2xx response is parsed with `BooksResponseSchema`. A mismatch, or a body that isn't JSON, throws `ApiError('invalid-response')`.
+- `createQueryClient({ retryDelay? })`: `staleTime: 30_000`, and `retry: shouldRetry`, which retries **once** for network errors and 5xx, and never for 4xx or invalid responses.
+- `useBooks(filter)`: `queryKey ['books', filter]`, with `queryFn` set to `skipToken` while `filter` is `null`.
+- `App` holds `filter: 'all' | 'hardcover' | null`, starting at `null`. `show(next)` calls `refetch()` if `next` is the view already shown, and otherwise sets it.
+- **No `aria-pressed`.** The actions aren't toggles (A21).
+- `BooksResults` states:
+  - **Idle:** "Select **Get Books** to see the list." (`role="status"`)
+  - **Loading:** "Loading books…"
+  - **First load failed:** `role="alert"` with the title "We couldn’t load the books", copy from `describeError` (A22), the reference, and **Try again**
+  - **Success:** the categories, with headings derived from **`data.filter.type`**, `aria-busy` while refetching, and a visually hidden `role="status"` summary
+  - **Refresh failed while data is shown:** the data stays, plus an alert reading "We couldn’t refresh the books" with **Try again**
+- `BookList` shows "No books found." instead of an empty list.
+- `ErrorBoundary` is a class component, as React requires. Its fallback offers "Reload the page", with `onReload` injectable for tests. React reports the error itself, through `onCaughtError` on the root.
+- Desktop `--content-width` is fixed at `calc(2 * var(--category-width) + var(--categories-gap))`, so the rule and actions don't shift between states.
+- MSW v3:
+  - Use `server.listen({ onUnhandledFrame: 'error' })`. **The old `onUnhandledRequest` option is silently ignored** in v3, and only `tsc` catches it.
+  - Use `import { http, HttpResponse, delay } from 'msw'` and `setupServer` from `msw/node`.
+  - MSW always fills in a reason phrase, so test an empty `statusText` (as over HTTP/2) with a native `Response` from a stubbed `fetch`.
 
-**Verify:** run it manually against the live API through the dev proxy and click through every state. To see the error state, stop the server and click **Get Books**.
+**Verify:**
 
-**ADR:** `docs/adr/0012-tanstack-query-for-server-state.md`. Covers TanStack Query versus plain `useEffect` and `fetch` (caching, retry, cancellation, race conditions), and parsing responses with the shared schema.
+- `npm run test:coverage -w @bupa/web`: 53 tests at 100%. The flow tests cover:
+  - no request before a click, Get Books, Hardcover only, and back again from the cache
+  - a refetch on a repeated click
+  - the loading message, the screen-reader summary, and an empty category
+  - a 502 retried once, then shown with its reference, then **Try again** recovering
+  - a 429 not retried, and a network error retried once
+  - a contract violation not retried
+  - a failed refresh keeping the data
+- A throwaway test that makes an unexpected request **fails**, which proves `onUnhandledFrame` works.
+- **Real browser:** run the built BFF on 3000 and Vite on 5173 against the live upstream, and click through idle, all and hardcover (on desktop and mobile). Then stop the BFF and click Get Books, which should show the friendly error.
+  - Vite 8 allows **one dev server per project** (a command lock), so test the error state by stopping the BFF, not by starting a second Vite.
+  - Stop servers by PID: `$!`, or the owning PID from `ss -ltnp` for `npx`-spawned processes. Killing the `npx` wrapper doesn't stop Vite.
+
+**ADR:** `docs/adr/0012-tanstack-query-for-server-state.md`. Covers TanStack Query versus `useEffect` and `fetch` versus SWR versus RTK Query, `skipToken`, the stale time, the retry policy, schema validation and `ApiError`, and headings derived from the data.
 
 **Commit:** `feat(web): fetch books via BFF with loading, error and empty states`
 
 ---
 
-## Step 11 — Web tests
+## Step 11 — Accessibility and keyboard tests
 
-**Goal:** behaviour-level component tests.
+**Goal:** automated accessibility checks and keyboard-only use. The behaviour tests moved into Step 10, so this step is about the parts behaviour tests can't see.
 
-**Files:**
+**Files:** `src/a11y.test.tsx` (and helpers in `src/test/`), plus any fixes the checks find
 
-- `src/test/{setup.ts,server.ts,handlers.ts,fixtures.ts}`
-- `src/App.test.tsx`
-- `src/api/booksApi.test.ts`
-- `vite.config.ts` updated with coverage thresholds of about 90%
-
-**Details:** use an MSW `setupServer` that returns golden fixtures based on the `type` query parameter. Use `userEvent` for clicks.
+**Dependencies:** dev `vitest-axe` (or `axe-core` with a small matcher)
 
 **Required tests:**
 
-1. Initially the prompt is shown and no request is made.
-2. **Get Books** shows the headings "Books owned by Adults" and "Books owned by Children", with the lists in the golden order.
-3. **Hardcover only** changes the headings to "Hardcover Books owned by …" and shows the hardcover lists.
-4. **Get Books** again resets to all books and the plain headings.
-5. A 502 problem shows the error with its reference ID, and **Try again** recovers.
-6. An empty category shows "No books found."
-7. A malformed response, i.e. a contract mismatch, shows the error state.
-8. An `axe` scan finds no violations in the idle, success and error states.
-9. Keyboard use: Tab reaches both controls, and Enter or Space activates them.
+1. An `axe` scan finds no violations in the idle, loading, success, empty-category, error and refresh-failed states.
+2. Keyboard use: `Tab` reaches "Get Books" and then "Hardcover only", `Enter` and `Space` activate them, and focus stays on the button that was pressed (it isn't lost when the content changes).
+3. After an error, **Try again** is reachable by keyboard, and using it moves on to the results.
+4. Landmarks: exactly one `banner`, one `main` and one `h1`. Heading levels don't skip.
+5. Live regions: the summary is `role="status"` (polite) and errors are `role="alert"`, with no duplicate announcements.
 
-**Verify:** `npm run test:coverage -w @bupa/web`
+**Verify:** `npm run test:coverage -w @bupa/web` still passes at 100%.
 
-**Commit:** `test(web): cover user flows, error handling and accessibility`
+**Commit:** `test(web): add accessibility and keyboard tests`
 
 ---
 

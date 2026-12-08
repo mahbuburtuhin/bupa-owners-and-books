@@ -52,4 +52,11 @@ describe('BookCategory', () => {
     const ids = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.id);
     expect(new Set(ids).size).toBe(2);
   });
+
+  it('says so when there are no books, instead of showing an empty list', () => {
+    render(<BookCategory category={{ ...category, books: [] }} hardcoverOnly />);
+    const region = screen.getByRole('region', { name: 'Hardcover Books owned by Adults' });
+    expect(within(region).getByText('No books found.')).toBeVisible();
+    expect(within(region).queryByRole('list')).not.toBeInTheDocument();
+  });
 });

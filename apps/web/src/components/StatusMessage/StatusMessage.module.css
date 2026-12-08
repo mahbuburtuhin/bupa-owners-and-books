@@ -1,0 +1,46 @@
+.message {
+  margin: 0 auto;
+  max-width: 28rem;
+  padding: var(--space-4);
+  text-align: center;
+  line-height: 1.4;
+}
+
+.error {
+  border: 2px solid var(--color-error);
+  border-radius: var(--radius);
+  background: var(--color-error-surface);
+  text-align: left;
+}
+
+.title {
+  margin: 0 0 var(--space-1);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.body {
+  margin: 0;
+}
+
+.reference {
+  margin: var(--space-2) 0 0;
+  font-size: 0.8125rem;
+  word-break: break-all;
+}
+
+.action {
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.action:hover {
+  background: var(--color-brand-strong);
+}

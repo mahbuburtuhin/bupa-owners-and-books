@@ -5,3 +5,9 @@
   font-size: var(--category-list-size);
   line-height: 1.2;
 }
+
+.empty {
+  margin: var(--space-3) 0 0;
+  font-size: var(--category-list-size);
+  font-style: italic;
+}

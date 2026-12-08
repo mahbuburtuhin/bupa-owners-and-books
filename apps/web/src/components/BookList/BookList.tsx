@@ -6,6 +6,8 @@ interface BookListProps {
 }
 
 export function BookList({ books }: BookListProps) {
+  if (books.length === 0) return <p className={styles.empty}>No books found.</p>;
+
   return (
     // `list-style: none` makes Safari/VoiceOver drop list semantics; the explicit role keeps them.
     // eslint-disable-next-line jsx-a11y-x/no-redundant-roles

@@ -17,6 +17,7 @@ describes. See [0001](0001-record-architecture-decisions.md) for the process and
 | [0009](0009-http-api-conventions.md)                    | HTTP API conventions: errors, request IDs, caching, health and security  | Accepted |
 | [0010](0010-target-node-26-lts.md)                      | Target Node.js 26 (Active LTS)                                           | Accepted |
 | [0011](0011-css-modules-with-design-tokens.md)          | CSS Modules and design tokens, with the breakpoint in one place          | Accepted |
+| [0012](0012-tanstack-query-for-server-state.md)         | Manage server state with TanStack Query and validate every response      | Accepted |
 
 To add one, copy `template.md` to `NNNN-short-title.md` using the next number, fill it in, and
 add a row above.

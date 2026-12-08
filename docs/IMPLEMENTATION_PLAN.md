@@ -6,9 +6,36 @@ This file breaks [PLAN.md](./PLAN.md) into **16 small steps**. Each step produce
 - **Files**: what to create or change
 - **Details**: the decisions and snippets that matter, i.e. the parts that are easy to get wrong
 - **Verify**: what must pass before you commit
-- **Commit**: a ready-to-use [Conventional Commits](https://www.conventionalcommits.org/) message
+- **Commit**: a ready-to-use [Conventional Commits](https://www.conventionalcommits.org/) subject that follows the [commit message convention](#commit-message-convention)
 
 **Definition of done for every step:** `npm run lint`, `npm run typecheck` and `npm test` pass (once they exist), and the commit contains only that step's changes. If the step makes a significant decision, its **ADR is written in the same commit** ([docs/adr](./adr/README.md), see ADR 0001), and a row is added to the ADR index.
+
+---
+
+## Commit message convention
+
+Every commit uses the same structure:
+
+```text
+<type>(<scope>): <summary>
+
+- <what changed, and why>
+- <one bullet per change; wrap at 72 columns and indent
+  continuation lines by two spaces>
+- docs: <related plan or ADR updates, always as the last bullets>
+
+Co-Authored-By: <name> <email>
+```
+
+| Part      | Rule                                                                                                                                         |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`    | `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci` or `chore`                                                                          |
+| `scope`   | **Always present.** One of `repo` (root tooling and config), `shared`, `server`, `web`, `e2e`, `docker`, `github`, `adr`, `plan` or `readme` |
+| `summary` | Imperative mood ("add", not "added"), starts lower case, no trailing period. The whole subject line is **72 characters or fewer**            |
+| body      | Always a bullet list (`- `), never a paragraph. Explain what and why, not how. Wrap at 72 columns                                            |
+| footer    | A `Co-Authored-By:` trailer when the commit was AI-assisted                                                                                  |
+
+Check the subject length before committing: `git log -1 --format=%s | awk '{print length}'`.
 
 ---
 
@@ -96,7 +123,7 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 
 **Verify:** `npm run lint` and `npm run format:check` pass. A throwaway `.tsx` file with a conditional hook, an `<img>` without `alt` and a clickable `<div>` produces each error **once**. A commit triggers the husky hook. `npm run typecheck` and `npm test` print "No workspaces found" until Step 2 adds the first package, which is expected.
 
-**Commit:** `chore: scaffold npm workspaces monorepo with TypeScript, ESLint, Prettier and Husky`
+**Commit:** `chore(repo): scaffold npm workspaces monorepo and tooling`
 
 ---
 
@@ -129,7 +156,7 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 
 **Verify:** `npm run typecheck -w @bupa/shared` and `npm run test:coverage -w @bupa/shared` pass. From the root, `npm run typecheck` and `npm test` now find the workspace.
 
-**Commit:** `feat(shared): add zod API contract for books response and problem details`
+**Commit:** `feat(shared): add zod API contract for books and problem details`
 
 ---
 
@@ -267,7 +294,7 @@ groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategor
 
 **ADR:** `docs/adr/0007-upstream-resilience-policy.md`. Covers the timeout value, which statuses are retried, exponential backoff with full jitter, why timeouts are **not** retried, and why invalid records are skipped instead of failing the whole response.
 
-**Commit:** `feat(server): add resilient upstream client with timeout, retry and defensive parsing`
+**Commit:** `feat(server): add upstream client with timeout, retry and validation`
 
 ---
 
@@ -297,7 +324,7 @@ groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategor
 
 **ADR:** `docs/adr/0008-in-memory-cache-with-stale-if-error.md`. Covers the TTL and stale windows, request coalescing, and the per-process limitation with Redis as the scale-out path.
 
-**Commit:** `feat(server): add read-through cache with request coalescing and stale-if-error`
+**Commit:** `feat(server): add read-through cache with stale-if-error`
 
 ---
 
@@ -362,7 +389,7 @@ Use the type URI `https://bupa-owners-and-books/problems/<slug>`, and document i
 - `/docs/json` containing the `BooksResponse` component
 - helmet headers present, and the 429 response after exceeding a small test limit
 
-**Commit:** `feat(server): expose books API with problem+json errors, health checks, security headers and OpenAPI`
+**Commit:** `feat(server): expose books API with errors, health, security and docs`
 
 ---
 
@@ -484,7 +511,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 
 **ADR:** `docs/adr/0009-tanstack-query-for-server-state.md`. Covers TanStack Query versus plain `useEffect` and `fetch` (caching, retry, cancellation, race conditions), and parsing responses with the shared schema.
 
-**Commit:** `feat(web): fetch books via BFF with loading, error, empty and retry states`
+**Commit:** `feat(web): fetch books via BFF with loading, error and empty states`
 
 ---
 
@@ -584,7 +611,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 
 **Verify:** `docker compose up --build`. Open http://localhost:8080 and click through the full flow. Check that `docker compose ps` shows both containers as healthy and that `docker image ls` shows reasonably small images.
 
-**Commit:** `build: add Dockerfiles, nginx config and docker-compose`
+**Commit:** `build(docker): add Dockerfiles, nginx config and docker-compose`
 
 ---
 
@@ -607,7 +634,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 
 **Verify:** push to a GitHub branch and confirm all three jobs are green.
 
-**Commit:** `ci: add GitHub Actions pipeline and Dependabot`
+**Commit:** `ci(github): add Actions pipeline and Dependabot`
 
 ---
 
@@ -641,7 +668,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 
 **Verify:** a fresh clone followed by the README quick start works without any extra steps.
 
-**Commit:** `docs: add README, assumptions and screenshots`
+**Commit:** `docs(readme): add README, assumptions and screenshots`
 
 ---
 
@@ -661,4 +688,4 @@ Open http://localhost:3000/docs to see Swagger UI.
 - [ ] The commit history reads as a story, with one commit per step.
 - [ ] Push to a **public GitHub repo**, or share it with the recruiter. Send the link to your recruitment contact.
 
-**Optional commit:** `chore: final polish` (only if this step needed fixes).
+**Optional commit:** `chore(repo): final polish` (only if this step needed fixes).

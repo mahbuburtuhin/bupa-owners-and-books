@@ -18,36 +18,36 @@ Tools: Node **22.12+** (Vite 8 needs `^20.19 || >=22.12`), npm 10, git, Docker +
 
 Versions I checked against the npm registry on 2026-12-08, with the compatibility notes that matter:
 
-| Package | Version | Note |
-|---|---|---|
-| typescript | **~5.9.3** | Don't use TS 7. `typescript-eslint` peer-requires `<6.1`. |
-| eslint | **^9** (9.39.5) | **Must stay on 9.** `eslint-plugin-react` (`^9.7`) and `eslint-plugin-jsx-a11y` (`^9`) don't support ESLint 10. |
-| fastify | ^5.12 | |
-| zod | ^4.6 | |
-| fastify-type-provider-zod | ^7 | Peers: `zod >=4.1.5`, `@fastify/swagger >=9.5.1`, `fastify ^5.5` |
-| @fastify/swagger | ^9.9 | |
-| @fastify/swagger-ui | **^6.1.5** | Older versions pull a vulnerable `@fastify/static` (GHSA-8pvw-jcv7-9cmj). 6.1.5 resolves to `@fastify/static` 10.1.12, which is patched. |
-| @fastify/cors / etag / helmet / rate-limit | ^11.4 / ^6.2 / ^13.2 / **^11.3** | rate-limit is on major 11 |
-| react / react-dom | ^19.3 | |
-| vite | ^8.4 | |
-| @vitejs/plugin-react | ^6.3 | |
-| vitest + @vitest/coverage-v8 | ^5.1 (keep both on the same version) | |
-| @tanstack/react-query | ^5.108 | |
-| msw | ^3 | |
-| @playwright/test | ^1.65 | |
-| tsx / tsup | ^4.23 / **^9.0** | tsup is on major 9. If its config options differ from Step 8, check its changelog. |
+| Package                                    | Version                              | Note                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| typescript                                 | **~5.9.3**                           | Don't use TS 7. `typescript-eslint` peer-requires `<6.1`.                                                                                                                                                                                                                                                                       |
+| eslint                                     | **^10**                              | ESLint 9 is no longer supported (npm prints a deprecation warning). `eslint-plugin-react` and `eslint-plugin-jsx-a11y` don't support 10, so use **`@eslint-react/eslint-plugin`** (which includes the hooks rules, so `eslint-plugin-react-hooks` isn't needed) and **`eslint-plugin-jsx-a11y-x`** (the eslint-community fork). |
+| fastify                                    | ^5.12                                |                                                                                                                                                                                                                                                                                                                                 |
+| zod                                        | ^4.6                                 |                                                                                                                                                                                                                                                                                                                                 |
+| fastify-type-provider-zod                  | ^7                                   | Peers: `zod >=4.1.5`, `@fastify/swagger >=9.5.1`, `fastify ^5.5`                                                                                                                                                                                                                                                                |
+| @fastify/swagger                           | ^9.9                                 |                                                                                                                                                                                                                                                                                                                                 |
+| @fastify/swagger-ui                        | **^6.1.5**                           | Older versions pull a vulnerable `@fastify/static` (GHSA-8pvw-jcv7-9cmj). 6.1.5 resolves to `@fastify/static` 10.1.12, which is patched.                                                                                                                                                                                        |
+| @fastify/cors / etag / helmet / rate-limit | ^11.4 / ^6.2 / ^13.2 / **^11.3**     | rate-limit is on major 11                                                                                                                                                                                                                                                                                                       |
+| react / react-dom                          | ^19.3                                |                                                                                                                                                                                                                                                                                                                                 |
+| vite                                       | ^8.4                                 |                                                                                                                                                                                                                                                                                                                                 |
+| @vitejs/plugin-react                       | ^6.3                                 |                                                                                                                                                                                                                                                                                                                                 |
+| vitest + @vitest/coverage-v8               | ^5.1 (keep both on the same version) |                                                                                                                                                                                                                                                                                                                                 |
+| @tanstack/react-query                      | ^5.108                               |                                                                                                                                                                                                                                                                                                                                 |
+| msw                                        | ^3                                   |                                                                                                                                                                                                                                                                                                                                 |
+| @playwright/test                           | ^1.65                                |                                                                                                                                                                                                                                                                                                                                 |
+| tsx / tsup                                 | ^4.23 / **^9.0**                     | tsup is on major 9. If its config options differ from Step 8, check its changelog.                                                                                                                                                                                                                                              |
 
 **Environment check (2026-12-08):**
 
-| Tool | Status |
-|---|---|
-| Node | v22.12.0. This is exactly Vite 8's minimum, so it's OK. A newer 22.x LTS is optional. |
-| npm | 10.9.0 |
-| git | 2.53.0 |
-| Docker / Compose | 29.9.3 / v5.7.0, daemon running |
-| gh CLI | 2.102.0 (for creating the GitHub repo) |
-| nvm | **not installed**. `.nvmrc` is still useful for CI and other developers, but locally you'd skip `nvm use`. |
-| git identity | **not set**. Run this before the first commit: `git config --global user.name "…"` and `git config --global user.email "…"` |
+| Tool             | Status                                                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Node             | v22.12.0. This is exactly Vite 8's minimum, so it's OK. A newer 22.x LTS is optional.                                       |
+| npm              | 10.9.0                                                                                                                      |
+| git              | 2.53.0                                                                                                                      |
+| Docker / Compose | 29.9.3 / v5.7.0, daemon running                                                                                             |
+| gh CLI           | 2.102.0 (for creating the GitHub repo)                                                                                      |
+| nvm              | **not installed**. `.nvmrc` is still useful for CI and other developers, but locally you'd skip `nvm use`.                  |
+| git identity     | **not set**. Run this before the first commit: `git config --global user.name "…"` and `git config --global user.email "…"` |
 
 Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` returns `[{ name, age, books: [{ name, type }] }]`. There's no CORS and no response schema. The types seen are `Hardcover`, `Paperback` and `Ebook`.
 
@@ -58,6 +58,7 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 **Goal:** an empty monorepo that lints, formats and enforces quality on commit.
 
 **Files:**
+
 - `package.json` with npm workspaces: `packages/*`, `apps/*`, `e2e`
 - `tsconfig.base.json`
 - `eslint.config.js`
@@ -67,6 +68,7 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 - `.vscode/extensions.json`
 
 **Details:**
+
 - Root `package.json` settings: `"private": true`, `"type": "module"` and `"engines": { "node": ">=22.12.0" }`. The scripts:
   ```json
   "dev": "concurrently -k -n server,web \"npm:dev -w @bupa/server\" \"npm:dev -w @bupa/web\"",
@@ -83,16 +85,16 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
   ```
   Name the e2e workspace's script **`e2e`**, not `test`, so that the root `npm test` doesn't start Playwright.
 - `tsconfig.base.json` settings: `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `verbatimModuleSyntax`, `isolatedModules`, `moduleResolution: "Bundler"`, `target: "ES2023"`, `noEmit: true` and `skipLibCheck`.
-- ESLint flat config: `@eslint/js` recommended, then `typescript-eslint` recommended, then a **single** block for `apps/web/**/*.{ts,tsx}` that registers the `react`, `react-hooks` and `jsx-a11y` plugins and **merges their rule sets**. Spreading several flat configs into one object makes the later `rules` overwrite the earlier ones. Add `eslint-config-prettier` last. Useful rules: `consistent-type-imports`, `eqeqeq`, and `no-console` (off in config, script and e2e files).
+- ESLint flat config uses `defineConfig` and `globalIgnores` from `eslint/config` (`tseslint.config()` is deprecated). The order is `@eslint/js` recommended, then `typescript-eslint` recommended, then `@eslint-react` `recommended-typescript` and `jsx-a11y-x` `recommended`, each **scoped with `files: ['apps/web/**/*.{ts,tsx}']`**, then browser globals for the web app, and `eslint-config-prettier` last. Don't add `eslint-plugin-react-hooks` as well: it duplicates `@eslint-react/rules-of-hooks`, so every hooks error would be reported twice. Useful rules: `consistent-type-imports`, `eqeqeq`, and `no-console` (off in config, script and e2e files).
 - lint-staged runs `eslint --fix` and `prettier --write` on staged files.
 - Install the dev dependencies at the root with `npm i -D ...`. Don't use `-w .`, because it fails with "No workspaces found".
   ```
-  eslint@^9 @eslint/js@^9 typescript-eslint eslint-plugin-react eslint-plugin-react-hooks
-  eslint-plugin-jsx-a11y eslint-config-prettier globals prettier husky lint-staged
+  eslint@^10 @eslint/js@^10 typescript-eslint @eslint-react/eslint-plugin
+  eslint-plugin-jsx-a11y-x eslint-config-prettier globals prettier husky lint-staged
   concurrently typescript@~5.9.3
   ```
 
-**Verify:** `npm run lint` and `npm run format:check` pass. A commit triggers the husky hook.
+**Verify:** `npm run lint` and `npm run format:check` pass. A throwaway `.tsx` file with a conditional hook, an `<img>` without `alt` and a clickable `<div>` produces each error **once**. A commit triggers the husky hook. `npm run typecheck` and `npm test` print "No workspaces found" until Step 2 adds the first package, which is expected.
 
 **Commit:** `chore: scaffold npm workspaces monorepo with TypeScript, ESLint, Prettier and Husky`
 
@@ -105,6 +107,7 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 **Files:** `packages/shared/{package.json,tsconfig.json,src/index.ts}`
 
 **Details:**
+
 - `package.json` points `"exports": { ".": "./src/index.ts" }` at TypeScript source, so nothing needs building. Vite and Vitest consume the source directly, and the server bundles it with tsup (Step 8).
 - Exports:
   - `BOOK_TYPES = ['Hardcover','Paperback','Ebook'] as const`
@@ -129,16 +132,19 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 **Goal:** the `apps/server` workspace, with typed configuration that fails fast at boot.
 
 **Files:**
+
 - `apps/server/{package.json,tsconfig.json,vitest.config.ts,.env.example}`
 - `src/config.ts`
 - `test/config.test.ts`
 
 **Details:**
+
 - Dependencies:
   - runtime: `fastify`, `@fastify/{cors,etag,helmet,rate-limit,swagger,swagger-ui}`, `fastify-type-provider-zod`, `zod`
   - dev: `@bupa/shared`, `tsx`, `tsup`, `vitest`, `@vitest/coverage-v8`, `@types/node@^22`, `pino-pretty`
 
   Put `@bupa/shared` in **devDependencies**. It gets bundled into the build, so the runtime image doesn't need it.
+
 - Scripts:
   - `dev`: `tsx watch --env-file-if-exists=.env src/server.ts`
   - `build`: `tsup`
@@ -146,20 +152,20 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
   - `typecheck`, `test`, `test:coverage`
 - `loadConfig(env = process.env)` treats empty strings as unset, parses with zod, and on failure throws a `ConfigError` that lists every invalid variable.
 
-| Variable | Default | Rule |
-|---|---|---|
-| `NODE_ENV` | `development` | `development`, `test` or `production` |
-| `HOST` / `PORT` | `0.0.0.0` / `3000` | port between 1 and 65535 |
-| `LOG_LEVEL` | `info` | one of the pino levels |
-| `UPSTREAM_BASE_URL` | `https://digitalcodingtest.bupa.com.au` | URL |
-| `UPSTREAM_TIMEOUT_MS` | `5000` | > 0 |
-| `UPSTREAM_RETRIES` | `2` | 0 to 5 |
-| `CACHE_TTL_MS` | `60000` | ≥ 0 |
-| `CACHE_MAX_STALE_MS` | `3600000` | ≥ 0 (the stale-if-error window) |
-| `CORS_ORIGIN` | empty | comma-separated list of URLs; empty disables CORS |
-| `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS` | `100` / `60000` | > 0 |
-| `TRUST_PROXY` | `false` | boolean string |
-| `ENABLE_DOCS` | `true` | boolean string |
+| Variable                                  | Default                                 | Rule                                              |
+| ----------------------------------------- | --------------------------------------- | ------------------------------------------------- |
+| `NODE_ENV`                                | `development`                           | `development`, `test` or `production`             |
+| `HOST` / `PORT`                           | `0.0.0.0` / `3000`                      | port between 1 and 65535                          |
+| `LOG_LEVEL`                               | `info`                                  | one of the pino levels                            |
+| `UPSTREAM_BASE_URL`                       | `https://digitalcodingtest.bupa.com.au` | URL                                               |
+| `UPSTREAM_TIMEOUT_MS`                     | `5000`                                  | > 0                                               |
+| `UPSTREAM_RETRIES`                        | `2`                                     | 0 to 5                                            |
+| `CACHE_TTL_MS`                            | `60000`                                 | ≥ 0                                               |
+| `CACHE_MAX_STALE_MS`                      | `3600000`                               | ≥ 0 (the stale-if-error window)                   |
+| `CORS_ORIGIN`                             | empty                                   | comma-separated list of URLs; empty disables CORS |
+| `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS` | `100` / `60000`                         | > 0                                               |
+| `TRUST_PROXY`                             | `false`                                 | boolean string                                    |
+| `ENABLE_DOCS`                             | `true`                                  | boolean string                                    |
 
 - Vitest coverage thresholds: lines, functions and statements at 90%, branches at 85%. Exclude `src/server.ts`.
 
@@ -176,6 +182,7 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 **Files:** `apps/server/src/domain/books.ts`, `apps/server/test/domain/books.test.ts`, `apps/server/test/fixtures/bookOwners.ts` (a copy of the live upstream payload)
 
 **Details:**
+
 ```ts
 export interface OwnedBook { name: string; type: string }
 export interface BookOwner { name: string; age: number; books: OwnedBook[] }
@@ -188,6 +195,7 @@ compareTitles(a, b): number
 
 groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
 ```
+
 - Filter by type case-insensitively.
 - De-duplicate on the title after `trim().toLocaleLowerCase('en')`. Keep the first spelling seen and collect every type into a `Set`.
 - Sort with `compareTitles`. Leading articles count, so "The Hobbit" sorts under **T**, which matches the screenshot.
@@ -195,6 +203,7 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
 - Use a `Record<CategoryKey, Map<...>>` for the buckets rather than a `Map`, which avoids needing non-null assertions.
 
 **Required test cases:**
+
 - Ages: 17 is a child, 18 is an adult, 0 is a child, and -1 or 17.5 throws.
 - Golden fixture, all books. Adults: `Great Expectations, Gulliver's Travels, Hamlet, Jane Eyre, React: The Ultimate Guide, Wuthering Heights`. Children: `Great Expectations, Hamlet, Little Red Riding Hood, The Hobbit`.
 - Golden fixture, hardcover only. Adults: `Great Expectations, Gulliver's Travels, Hamlet, React: The Ultimate Guide`. Children: `Great Expectations, Little Red Riding Hood`.
@@ -214,6 +223,7 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
 **Goal:** a resilient, defensive client for the Bupa API.
 
 **Files:**
+
 - `src/errors.ts`
 - `src/lib/retry.ts`
 - `src/upstream/parseBookOwners.ts`
@@ -221,6 +231,7 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
 - tests for each of the above
 
 **Details:**
+
 - `errors.ts` defines an abstract `AppError` with `statusCode`, `problemType` and `title`, which the error handler (Step 7) uses. Two subclasses:
   - `UpstreamError`: status 502, type `upstream-unavailable`, has a `retryable` flag.
   - `UpstreamTimeoutError`: status 504, type `upstream-timeout`.
@@ -234,13 +245,13 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
   - When anything is skipped, log one `warn` line with the **indices only**. Owner names are personal data and stay out of the logs.
 - `BookOwnersClient` implements `BookOwnersSource { fetchOwners({ log, requestId }) }`. It takes `fetchFn` as a parameter, defaulting to the global `fetch`, so tests can supply fake responses without MSW on the server.
 
-| Situation | Result | Retried? |
-|---|---|---|
-| Network error | `UpstreamError` (502) | yes |
-| HTTP 408, 429, 500, 502, 503 or 504 | `UpstreamError` (502) | yes |
-| Other 4xx | `UpstreamError` (502) | no |
+| Situation                                    | Result                       | Retried?                                    |
+| -------------------------------------------- | ---------------------------- | ------------------------------------------- |
+| Network error                                | `UpstreamError` (502)        | yes                                         |
+| HTTP 408, 429, 500, 502, 503 or 504          | `UpstreamError` (502)        | yes                                         |
+| Other 4xx                                    | `UpstreamError` (502)        | no                                          |
 | `AbortSignal.timeout` fires (`TimeoutError`) | `UpstreamTimeoutError` (504) | no, so the worst-case latency stays bounded |
-| Invalid JSON | `UpstreamError` (502) | no |
+| Invalid JSON                                 | `UpstreamError` (502)        | no                                          |
 
 - Send `accept: application/json` and forward `x-request-id`. Log the upstream status, duration and attempt number. On a non-2xx response, cancel the response body so the connection can be reused.
 
@@ -257,6 +268,7 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
 **Files:** `src/services/bookOwnersService.ts`, `test/services/bookOwnersService.test.ts`
 
 **Details:**
+
 - `new BookOwnersService(source, { ttlMs, maxStaleMs, now? })`
 - `getOwners(ctx)` behaves like this:
   - A fresh cache entry is returned from memory.
@@ -266,6 +278,7 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
 - Document that the cache is per process and needs Redis if the service is scaled out.
 
 **Verify:** the tests use a fake clock and cover:
+
 - a cache hit within the TTL makes one upstream call
 - an expired entry triggers a refetch
 - 5 concurrent calls make 1 upstream call
@@ -281,12 +294,14 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
 **Goal:** the HTTP layer, built through a testable factory function.
 
 **Files:**
+
 - `src/app.ts`
 - `src/plugins/errorHandler.ts`
 - `src/routes/books.ts`, `src/routes/health.ts`
 - `test/app.test.ts`
 
 **Details:**
+
 - `buildApp({ config, booksService, logger? }): Promise<FastifyInstance>`. Taking the service as a parameter means tests can pass in a fake service.
 - Fastify options:
   - `requestIdHeader: 'x-request-id'`
@@ -312,17 +327,18 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
   - `GET /health/ready` returns `200 { status: 'ready' }` if the service has data or a fetch succeeds, and `503 { status: 'unavailable' }` otherwise.
 - **Error handler**, which always responds with `application/problem+json` and includes `requestId` and `instance: req.url`:
 
-| Error | Status | Problem type |
-|---|---|---|
-| `hasZodFastifySchemaValidationErrors(err)` | 400 | `validation-error` (put the zod messages in `detail`) |
-| `AppError` | `err.statusCode` | `err.problemType` |
-| Rate limit exceeded | 429 | `rate-limited` |
-| Unknown route (`setNotFoundHandler`) | 404 | `not-found` |
-| Anything else | 500 | `internal-error`, with a **generic** message. Log the real error at `error` level. |
+| Error                                      | Status           | Problem type                                                                       |
+| ------------------------------------------ | ---------------- | ---------------------------------------------------------------------------------- |
+| `hasZodFastifySchemaValidationErrors(err)` | 400              | `validation-error` (put the zod messages in `detail`)                              |
+| `AppError`                                 | `err.statusCode` | `err.problemType`                                                                  |
+| Rate limit exceeded                        | 429              | `rate-limited`                                                                     |
+| Unknown route (`setNotFoundHandler`)       | 404              | `not-found`                                                                        |
+| Anything else                              | 500              | `internal-error`, with a **generic** message. Log the real error at `error` level. |
 
-  Use the type URI `https://bupa-owners-and-books/problems/<slug>`, and document it.
+Use the type URI `https://bupa-owners-and-books/problems/<slug>`, and document it.
 
 **Verify:** `app.inject()` tests covering:
+
 - a 200 response with the golden data
 - `?type=hardcover` (lowercase) returning the hardcover data with `filter.type` set to `Hardcover`
 - `?type=foo` returning a 400 problem+json
@@ -345,6 +361,7 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
 **Files:** `src/server.ts`, `tsup.config.ts`
 
 **Details:**
+
 - `server.ts` does the following:
   - calls `loadConfig()`, and on a `ConfigError` writes it to stderr and runs `process.exit(1)`
   - wires up `BookOwnersClient` and `BookOwnersService`, then `buildApp`
@@ -354,6 +371,7 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
 - `tsup` settings: entry `src/server.ts`, `format: ['esm']`, `platform: 'node'`, `target: 'node22'`, `sourcemap: true`, `clean: true`, and **`noExternal: ['@bupa/shared']`**.
 
 **Verify (against the live API):**
+
 ```bash
 npm run dev -w @bupa/server
 curl -s localhost:3000/api/v1/books | jq                    # matches the golden "All" data
@@ -362,6 +380,7 @@ curl -si 'localhost:3000/api/v1/books?type=foo'             # 400 application/pr
 UPSTREAM_BASE_URL=http://localhost:9 npm run dev -w @bupa/server   # then curl: 502 problem
 npm run build -w @bupa/server && npm start                  # the built bundle works the same
 ```
+
 Open http://localhost:3000/docs to see Swagger UI.
 
 **Commit:** `feat(server): add entrypoint with graceful shutdown and production build`
@@ -373,12 +392,14 @@ Open http://localhost:3000/docs to see Swagger UI.
 **Goal:** the React app with a layout that matches both screenshots, using hard-coded data at this stage.
 
 **Files:**
+
 - `apps/web/{package.json,tsconfig.json,vite.config.ts,index.html}`
 - `src/main.tsx`, `src/App.tsx`
 - `src/styles/{tokens.css,global.css}`
 - `src/components/{AppHeader,BookCategory,BookList,Actions}/*.tsx` and `*.module.css`
 
 **Details:**
+
 - Dependencies:
   - runtime: `react`, `react-dom`, `@tanstack/react-query`, `zod`, `@bupa/shared`
   - dev: `vite`, `@vitejs/plugin-react`, `@types/react`, `@types/react-dom`, `vitest`, `@vitest/coverage-v8`, `jsdom`, `@testing-library/{react,user-event,jest-dom}`, `msw`, `vitest-axe` (or `jest-axe`)
@@ -419,12 +440,14 @@ Open http://localhost:3000/docs to see Swagger UI.
 **Goal:** connect the UI to the BFF, with every state handled.
 
 **Files:**
+
 - `src/api/booksApi.ts`, `src/api/ApiError.ts`
 - `src/hooks/useBooks.ts`
 - `src/components/StatusMessage/*`, `src/components/ErrorBoundary.tsx`
 - `App.tsx` updated
 
 **Details:**
+
 - `fetchBooks({ type, signal })` calls `GET /api/v1/books[?type=Hardcover]`.
   - If the response isn't ok, it parses the problem+json and throws an `ApiError(status, title, requestId)`.
   - It parses the body with `BooksResponseSchema`, so a contract mismatch throws an error that is shown to the user.
@@ -438,7 +461,7 @@ Open http://localhost:3000/docs to see Swagger UI.
   - **Hardcover only** sets it to `'hardcover'`.
   - Set `aria-pressed` on the active control.
 - States:
-  - **Idle**: the prompt "Select *Get Books* to see the list."
+  - **Idle**: the prompt "Select _Get Books_ to see the list."
   - **Loading**: a skeleton or "Loading books…" message, with `aria-busy`
   - **Error**: a friendly message plus the reference ID, and a **Try again** button
   - **Empty category**: "No books found."
@@ -456,6 +479,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 **Goal:** behaviour-level component tests.
 
 **Files:**
+
 - `src/test/{setup.ts,server.ts,handlers.ts,fixtures.ts}`
 - `src/App.test.tsx`
 - `src/api/booksApi.test.ts`
@@ -464,6 +488,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 **Details:** use an MSW `setupServer` that returns golden fixtures based on the `type` query parameter. Use `userEvent` for clicks.
 
 **Required tests:**
+
 1. Initially the prompt is shown and no request is made.
 2. **Get Books** shows the headings "Books owned by Adults" and "Books owned by Children", with the lists in the golden order.
 3. **Hardcover only** changes the headings to "Hardcover Books owned by …" and shows the hardcover lists.
@@ -485,11 +510,13 @@ Open http://localhost:3000/docs to see Swagger UI.
 **Goal:** real-browser tests of the whole stack at both breakpoints, run deterministically.
 
 **Files:**
+
 - `e2e/{package.json,playwright.config.ts,tsconfig.json}`
 - `e2e/stub-upstream.ts`
 - `e2e/tests/books.spec.ts`
 
 **Details:**
+
 - `stub-upstream.ts` is a tiny `node:http` server on port 4010 that serves the golden fixture at `/api/v1/bookowners`. Make it return a 500 when the `X-Stub-Fail` header is set, if you want to test the error path. Otherwise, route-mock the browser call for that case.
 - `webServer` in the Playwright config starts three processes:
   1. the stub upstream on `:4010`
@@ -515,12 +542,14 @@ Open http://localhost:3000/docs to see Swagger UI.
 **Goal:** `docker compose up --build` runs the whole app at http://localhost:8080.
 
 **Files:**
+
 - `apps/server/Dockerfile`, `apps/web/Dockerfile`
 - `apps/web/nginx.conf`
 - `docker-compose.yml`
 - `.dockerignore`
 
 **Details:**
+
 - **Server image** (build context is the repo root):
   - `deps` stage: copy the root `package.json` and `package-lock.json` plus every workspace `package.json`, then run `npm ci`.
   - `build` stage: copy the sources and run `npm run build -w @bupa/server`.
@@ -552,6 +581,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 **Files:** `.github/workflows/ci.yml`, `.github/dependabot.yml`
 
 **Details:**
+
 - Triggers: `push` to `main` and `pull_request`. Settings:
   - `permissions: contents: read`
   - `concurrency` with cancel-in-progress
@@ -572,6 +602,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 **Goal:** documentation that makes your reasoning visible to the reviewers.
 
 **Files:**
+
 - `README.md`
 - `docs/ASSUMPTIONS.md`
 - `docs/adr/0001-backend-for-frontend.md`, `0002-fastify-and-zod.md`, `0003-monorepo-with-shared-contract.md`
@@ -579,6 +610,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 - `CLAUDE.md`
 
 **Details:**
+
 - **README** sections:
   - overview and screenshots
   - quick start: `nvm use && npm ci && npm run dev`, and `docker compose up --build`

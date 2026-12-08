@@ -1,0 +1,53 @@
+{
+  "name": "bupa-owners-and-books",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bupa Digital coding test: lists books grouped by owner age category (React client + Node BFF).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "e2e"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c blue,green \"npm:dev -w @bupa/server\" \"npm:dev -w @bupa/web\"",
+    "build": "npm run build -w @bupa/server -w @bupa/web",
+    "start": "npm run start -w @bupa/server",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:coverage": "npm run test:coverage --workspaces --if-present",
+    "test:e2e": "npm run e2e -w @bupa/e2e",
+    "validate": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build",
+    "prepare": "husky || true"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "eslint --fix --no-warn-ignored",
+      "prettier --write"
+    ],
+    "*.{json,md,css,yml,yaml,html}": "prettier --write"
+  },
+  "devDependencies": {
+    "@eslint-react/eslint-plugin": "^5.30.8",
+    "@eslint/js": "^10.0.0",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-jsx-a11y-x": "^0.2.1",
+    "globals": "^17.15.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}

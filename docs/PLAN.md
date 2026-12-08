@@ -5,7 +5,7 @@
 Take-home test for a Bupa engineering interview (brief: https://digitalcodingtest.bupa.com.au/). The repo `/home/mtuhin/projects/BupaCodingTest` is empty. They're assessing how well we understand the problem and whether the code is "production quality, the way you'd ship an enterprise product at Bupa". Hard constraints from the brief:
 
 - **Server side**: fetches `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` and returns the books grouped by owner age category. Upstream sends no CORS headers, so a server (BFF) is needed anyway.
-- **Client side**: must be **React**. It fetches from *our* server and displays the data.
+- **Client side**: must be **React**. It fetches from _our_ server and displays the data.
 - Books are listed **alphabetically** under the headings **"Books owned by Adults"** (age ≥ 18) and **"Books owned by Children"** (age ≤ 17).
 - **Get Books** shows all books, grouped and sorted.
 - **Hardcover only** shows only `type === "Hardcover"`, and the headings change to **"Hardcover Books owned by Adults/Children"**.
@@ -15,23 +15,57 @@ Take-home test for a Bupa engineering interview (brief: https://digitalcodingtes
 Decisions you made: **Node + TypeScript** backend, all extras in scope (Docker, CI, Playwright, observability/hardening), Hardcover only is a **filter action and Get Books resets it**, submission is a **GitHub repo**.
 
 ### Upstream API facts (verified live)
+
 Swagger (`/swagger/v1/swagger.json`) has a single untyped `GET /api/v1/bookowners` that returns 200. Payload:
+
 ```json
-[{"name":"Jane","age":23,"books":[{"name":"Hamlet","type":"Hardcover"},{"name":"Wuthering Heights","type":"Paperback"}]},
- {"name":"Charlotte","age":14,"books":[{"name":"Hamlet","type":"Paperback"}]},
- {"name":"Max","age":25,"books":[{"name":"React: The Ultimate Guide","type":"Hardcover"},{"name":"Gulliver's Travels","type":"Hardcover"},{"name":"Jane Eyre","type":"Paperback"},{"name":"Great Expectations","type":"Hardcover"}]},
- {"name":"William","age":15,"books":[{"name":"Great Expectations","type":"Hardcover"}]},
- {"name":"Charles","age":17,"books":[{"name":"Little Red Riding Hood","type":"Hardcover"},{"name":"The Hobbit","type":"Ebook"}]}]
+[
+  {
+    "name": "Jane",
+    "age": 23,
+    "books": [
+      { "name": "Hamlet", "type": "Hardcover" },
+      { "name": "Wuthering Heights", "type": "Paperback" }
+    ]
+  },
+  { "name": "Charlotte", "age": 14, "books": [{ "name": "Hamlet", "type": "Paperback" }] },
+  {
+    "name": "Max",
+    "age": 25,
+    "books": [
+      { "name": "React: The Ultimate Guide", "type": "Hardcover" },
+      { "name": "Gulliver's Travels", "type": "Hardcover" },
+      { "name": "Jane Eyre", "type": "Paperback" },
+      { "name": "Great Expectations", "type": "Hardcover" }
+    ]
+  },
+  {
+    "name": "William",
+    "age": 15,
+    "books": [{ "name": "Great Expectations", "type": "Hardcover" }]
+  },
+  {
+    "name": "Charles",
+    "age": 17,
+    "books": [
+      { "name": "Little Red Riding Hood", "type": "Hardcover" },
+      { "name": "The Hobbit", "type": "Ebook" }
+    ]
+  }
+]
 ```
+
 Book types seen: `Hardcover`, `Paperback`, `Ebook`. Charles (17) is the boundary case and is a child.
 
 ### Expected outputs (golden fixtures, which match the screenshots)
-| View | Adults | Children |
-|---|---|---|
-| All | Great Expectations, Gulliver's Travels, Hamlet, Jane Eyre, React: The Ultimate Guide, Wuthering Heights | Great Expectations, Hamlet, Little Red Riding Hood, The Hobbit |
-| Hardcover | Great Expectations, Gulliver's Travels, Hamlet, React: The Ultimate Guide | Great Expectations, Little Red Riding Hood |
+
+| View      | Adults                                                                                                  | Children                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| All       | Great Expectations, Gulliver's Travels, Hamlet, Jane Eyre, React: The Ultimate Guide, Wuthering Heights | Great Expectations, Hamlet, Little Red Riding Hood, The Hobbit |
+| Hardcover | Great Expectations, Gulliver's Travels, Hamlet, React: The Ultimate Guide                               | Great Expectations, Little Red Riding Hood                     |
 
 ### UI spec (from screenshots)
+
 - Full-width blue header bar reading "Owners and Books" in white bold text, centred.
 - Each category has a blue (#0079c8) heading block with large white bold text, and a plain list of titles below it.
 - **Desktop (>600px)**: the two category columns sit side by side and are centred. Below them is a horizontal rule, then a right-aligned row with the "Hardcover only" underlined blue link on the left of a rounded blue "Get Books" button.
@@ -52,7 +86,9 @@ docker/, .github/workflows/, docs/
 ```
 
 ### Server (`apps/server`)
+
 Layered so the domain logic stays pure and testable:
+
 - `config/`: environment variables validated with zod (`PORT`, `UPSTREAM_BASE_URL`, `UPSTREAM_TIMEOUT_MS`, `CACHE_TTL_MS`, `CORS_ORIGIN`, `LOG_LEVEL`, `RATE_LIMIT_*`). The app fails fast on bad config. A `.env.example` is committed.
 - `clients/bookOwnersClient.ts`: native `fetch` with an `AbortSignal.timeout`, a bounded retry with backoff for 5xx and network errors, and zod validation of the upstream payload. Each invalid owner or book record is **skipped and logged as a warning**, so one bad record doesn't fail the whole response. `books: null` is treated as an empty list.
 - `cache/`: an in-memory TTL cache in front of the upstream call (default 60s), with in-flight request de-duplication. If upstream fails, the last good response is served stale and the failure is logged.
@@ -71,6 +107,7 @@ Layered so the domain logic stays pure and testable:
   - Graceful shutdown on SIGTERM.
 
 ### Client (`apps/web`)
+
 - **TanStack Query** for fetching (loading, error, retry and caching) through a typed `api/booksApi.ts` that parses the response with the shared zod schema. The base URL is relative `/api` (Vite dev proxy locally, nginx proxy in Docker).
 - State: `filter: 'all' | 'hardcover' | null`. It starts as `null`, meaning nothing has been requested yet.
   - **Get Books** sets it to `'all'`.
@@ -93,14 +130,16 @@ Layered so the domain logic stays pure and testable:
   - axe checks in the tests
 
 ### Quality tooling
+
 - TypeScript `strict` across all workspaces.
-- ESLint flat config (typescript-eslint, react-hooks, jsx-a11y), Prettier, EditorConfig.
+- ESLint 10 flat config (typescript-eslint, @eslint-react, jsx-a11y-x), Prettier, EditorConfig.
 - Husky + lint-staged pre-commit hooks.
 - Root scripts: `dev` (runs both apps concurrently), `build`, `lint`, `typecheck`, `test`, `test:e2e`, `format`.
 
 ---
 
 ## Testing strategy
+
 - **Server unit tests (Vitest)**:
   - `domain/books.ts`: the age boundaries 17, 18 and 0, de-duplication, case-insensitive sorting, type filtering, empty input, owners with no books, and both golden fixtures above.
   - Config validation.
@@ -120,6 +159,7 @@ Layered so the domain logic stays pure and testable:
 - Coverage thresholds enforced in CI (around 90% for the domain and server layers).
 
 ## DevOps
+
 - **Docker**:
   - Multi-stage `apps/server/Dockerfile` (node:22-alpine, non-root user, HEALTHCHECK).
   - `apps/web/Dockerfile` builds static assets and serves them with nginx, proxying `/api` to the server and adding SPA fallback and security headers.
@@ -132,6 +172,7 @@ Layered so the domain logic stays pure and testable:
 - Dependabot config.
 
 ## Documentation (a key assessment criterion)
+
 - **README.md**: overview, screenshots, quick start (`npm i && npm run dev`, and `docker compose up`), scripts, architecture diagram (Mermaid), API contract, testing, CI, and a "What I'd do next" section (auth, CDN, distributed cache, feature flags, i18n, real telemetry backend).
 - **docs/ASSUMPTIONS.md**, listing every assumption:
   1. Age ≥ 18 is an Adult and ≤ 17 is a Child. A negative, non-integer or missing age makes the owner invalid, so it's excluded and logged.
@@ -148,6 +189,7 @@ Layered so the domain logic stays pure and testable:
 - **CLAUDE.md**: commands and architecture for future Claude Code sessions (this completes the earlier `/init` request).
 
 ## Execution order (each step is one or more conventional commits)
+
 1. `git init`, the workspace skeleton, tooling (TS, ESLint, Prettier, Husky), `.gitignore`, `.nvmrc`.
 2. `packages/shared` schemas, then the server domain logic built test-first against the golden fixtures.
 3. The server upstream client, cache, routes, error handling, security plugins, health endpoints, OpenAPI, and integration tests.
@@ -158,6 +200,7 @@ Layered so the domain logic stays pure and testable:
 8. README, ASSUMPTIONS, ADRs, CLAUDE.md, screenshots.
 
 ## Verification
+
 - `npm run lint && npm run typecheck && npm test` all pass, with coverage thresholds met.
 - `npm run dev`:
   - open http://localhost:5173, click Get Books, and confirm the lists match the "All" row of the golden table

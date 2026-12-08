@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build and test output
+dist/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+blob-report/
+
+# Environment (commit .env.example only)
+.env
+.env.*
+!.env.example
+
+# Tooling / OS
+.vite/
+*.log
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

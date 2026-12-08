@@ -1,0 +1,16 @@
+# Architecture Decision Records
+
+Each significant decision is recorded in this folder, in the same commit as the change it
+describes. See [0001](0001-record-architecture-decisions.md) for the process and
+[template.md](template.md) for the format.
+
+| ADR                                                     | Decision                                                           | Status   |
+| ------------------------------------------------------- | ------------------------------------------------------------------ | -------- |
+| [0001](0001-record-architecture-decisions.md)           | Record architecture decisions                                      | Accepted |
+| [0002](0002-backend-for-frontend.md)                    | Node.js + TypeScript backend-for-frontend in front of the Bupa API | Accepted |
+| [0003](0003-monorepo-with-shared-contract.md)           | npm workspaces monorepo with a shared zod contract                 | Accepted |
+| [0004](0004-eslint-10-with-maintained-react-plugins.md) | ESLint 10 with @eslint-react and jsx-a11y-x                        | Accepted |
+| [0005](0005-api-scope-follows-the-brief.md)             | API scope follows the brief: Hardcover filter, titles only         | Accepted |
+
+To add one, copy `template.md` to `NNNN-short-title.md` using the next number, fill it in, and
+add a row above.

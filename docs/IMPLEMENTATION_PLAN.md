@@ -8,7 +8,7 @@ This file breaks [PLAN.md](./PLAN.md) into **16 small steps**. Each step produce
 - **Verify**: what must pass before you commit
 - **Commit**: a ready-to-use [Conventional Commits](https://www.conventionalcommits.org/) message
 
-**Definition of done for every step:** `npm run lint`, `npm run typecheck` and `npm test` pass (once they exist), and the commit contains only that step's changes.
+**Definition of done for every step:** `npm run lint`, `npm run typecheck` and `npm test` pass (once they exist), and the commit contains only that step's changes. If the step makes a significant decision, its **ADR is written in the same commit** ([docs/adr](./adr/README.md), see ADR 0001), and a row is added to the ADR index.
 
 ---
 
@@ -177,6 +177,8 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 
 **Verify:** the tests cover the defaults, number coercion, CORS list parsing, an invalid URL and port causing a `ConfigError` that names both variables, and empty strings falling back to defaults.
 
+**ADR:** `docs/adr/0006-fastify-and-zod-for-the-bff.md`. Covers Fastify versus Express and NestJS, zod as the single schema library for config, validation and OpenAPI, and why config fails fast at boot.
+
 **Commit:** `feat(server): add validated environment configuration`
 
 ---
@@ -263,6 +265,8 @@ groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategor
 
 **Verify:** the tests cover every row of the table, the number of retries, a request ID being forwarded, the skip-and-warn behaviour, and that the logged warning contains no owner names.
 
+**ADR:** `docs/adr/0007-upstream-resilience-policy.md`. Covers the timeout value, which statuses are retried, exponential backoff with full jitter, why timeouts are **not** retried, and why invalid records are skipped instead of failing the whole response.
+
 **Commit:** `feat(server): add resilient upstream client with timeout, retry and defensive parsing`
 
 ---
@@ -290,6 +294,8 @@ groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategor
 - 5 concurrent calls make 1 upstream call
 - stale data is served within `maxStaleMs` and an error is thrown once that window passes
 - `ttlMs: 0` always refetches
+
+**ADR:** `docs/adr/0008-in-memory-cache-with-stale-if-error.md`. Covers the TTL and stale windows, request coalescing, and the per-process limitation with Redis as the scale-out path.
 
 **Commit:** `feat(server): add read-through cache with request coalescing and stale-if-error`
 
@@ -476,6 +482,8 @@ Open http://localhost:3000/docs to see Swagger UI.
 
 **Verify:** run it manually against the live API through the dev proxy and click through every state. To see the error state, stop the server and click **Get Books**.
 
+**ADR:** `docs/adr/0009-tanstack-query-for-server-state.md`. Covers TanStack Query versus plain `useEffect` and `fetch` (caching, retry, cancellation, race conditions), and parsing responses with the shared schema.
+
 **Commit:** `feat(web): fetch books via BFF with loading, error, empty and retry states`
 
 ---
@@ -611,7 +619,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 
 - `README.md`
 - `docs/ASSUMPTIONS.md`
-- `docs/adr/0001-backend-for-frontend.md`, `0002-fastify-and-zod.md`, `0003-monorepo-with-shared-contract.md`
+- `docs/adr/README.md` (review only: the ADRs themselves are written in the steps that make each decision)
 - `docs/screenshots/{desktop,mobile}.png`
 - `CLAUDE.md`
 
@@ -628,12 +636,12 @@ Open http://localhost:3000/docs to see Swagger UI.
   - accessibility notes
   - a "What I'd do next" section: auth, a shared Redis cache, CDN, OpenTelemetry traces and metrics, feature flags, i18n, visual regression tests, contract tests against the upstream
 - **ASSUMPTIONS.md**: the 10 assumptions from PLAN.md, plus anything new you decided while implementing, such as only Hardcover being a filter (per the brief), the response containing titles only, and not retrying timeouts.
-- **ADRs**: use the Context / Decision / Consequences format, with about 10 lines each.
+- **ADRs**: no new ones in this step. Check that the index in `docs/adr/README.md` is complete and link it from the README.
 - **CLAUDE.md**: the commands (including running a single test with `npx vitest run -w @bupa/server test/domain/books.test.ts -t "golden"`), the architecture summary, and the conventions.
 
 **Verify:** a fresh clone followed by the README quick start works without any extra steps.
 
-**Commit:** `docs: add README, assumptions, ADRs and screenshots`
+**Commit:** `docs: add README, assumptions and screenshots`
 
 ---
 

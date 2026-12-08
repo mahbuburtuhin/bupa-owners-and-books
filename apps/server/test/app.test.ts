@@ -413,6 +413,22 @@ describe('API documentation', () => {
     expect(response.headers['content-type']).toContain('text/html');
   });
 
+  it('lets Swagger UI apply its inline styles, but never inline scripts', async () => {
+    const { app } = await createApp();
+    const csp = String((await app.inject({ url: '/docs/' })).headers['content-security-policy']);
+    expect(csp).toContain("style-src 'self' https: 'unsafe-inline'");
+    expect(csp).toContain("script-src 'self';");
+    expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
+  });
+
+  it('keeps the strict CSP on the API itself', async () => {
+    const { app } = await createApp();
+    const csp = String(
+      (await app.inject({ url: '/api/v1/books' })).headers['content-security-policy'],
+    );
+    expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
+  });
+
   it('can be disabled', async () => {
     const { app } = await createApp({ env: { ENABLE_DOCS: 'false' } });
     expect((await app.inject({ url: '/docs/json' })).statusCode).toBe(404);

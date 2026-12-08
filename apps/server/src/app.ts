@@ -27,6 +27,16 @@ export interface AppDependencies {
   logger?: FastifyServerOptions['logger'];
 }
 
+/**
+ * CSP for the Swagger UI pages. It is the plugin's own `staticCSP` policy plus
+ * `'unsafe-inline'` for **styles only**, because Swagger UI applies inline styles at runtime.
+ * Scripts stay `'self'`. The API and the web app keep their strict policies.
+ */
+export const DOCS_CSP =
+  "default-src 'self'; base-uri 'self'; font-src 'self' https: data:; frame-ancestors 'self'; " +
+  "img-src 'self' data: validator.swagger.io; object-src 'none'; script-src 'self'; " +
+  "script-src-attr 'none'; style-src 'self' https: 'unsafe-inline'; upgrade-insecure-requests;";
+
 /** Characters allowed in an incoming `x-request-id`; anything else is replaced (log safety). */
 const REQUEST_ID_PATTERN = /^[\w.:-]{1,128}$/;
 
@@ -90,7 +100,7 @@ export async function buildApp({ config, booksSource, logger }: AppDependencies)
       transform: jsonSchemaTransform,
       transformObject: jsonSchemaTransformObject,
     });
-    await app.register(swaggerUi, { routePrefix: '/docs', staticCSP: true });
+    await app.register(swaggerUi, { routePrefix: '/docs', staticCSP: DOCS_CSP });
   }
 
   // After rate-limit (the not-found handler uses it) and before the routes.

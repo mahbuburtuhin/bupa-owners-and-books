@@ -19,6 +19,7 @@ describes. See [0001](0001-record-architecture-decisions.md) for the process and
 | [0011](0011-css-modules-with-design-tokens.md)           | CSS Modules and design tokens, with the breakpoint in one place                 | Accepted |
 | [0012](0012-tanstack-query-for-server-state.md)          | Manage server state with TanStack Query and validate every response             | Accepted |
 | [0013](0013-end-to-end-tests-against-a-stub-upstream.md) | Run end-to-end tests on production builds against a deterministic stub upstream | Accepted |
+| [0014](0014-hardened-containers-behind-nginx.md)         | Two hardened containers, with nginx serving the SPA and proxying the API        | Accepted |
 
 To add one, copy `template.md` to `NNNN-short-title.md` using the next number, fill it in, and
 add a row above.

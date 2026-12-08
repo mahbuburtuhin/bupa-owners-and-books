@@ -1,0 +1,15 @@
+# Keep the build context small and free of local artefacts and secrets.
+**/node_modules
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.husky
+.vscode
+.idea
+docs
+*.log

@@ -695,36 +695,54 @@ All server checks should pass at 100% coverage.
 
 ## Step 13 — Docker
 
-**Goal:** `docker compose up --build` runs the whole app at http://localhost:8080.
+**Goal:** `docker compose up --build` runs the whole app at http://localhost:8080 ([ADR 0014](./adr/0014-hardened-containers-behind-nginx.md)).
 
 **Files:**
 
 - `apps/server/Dockerfile`, `apps/web/Dockerfile`
-- `apps/web/nginx.conf`
-- `docker-compose.yml`
-- `.dockerignore`
+- `apps/web/nginx/{default.conf,security-headers.conf}`
+- `docker-compose.yml`, `.dockerignore`
+- `docs/adr/0014-…`
 
 **Details:**
 
-- **Server image** (build context is the repo root):
-  - `deps` stage: copy the root `package.json` and `package-lock.json` plus every workspace `package.json`, then run `npm ci`.
-  - `build` stage: copy the sources and run `npm run build -w @bupa/server`.
-  - `runtime` stage: `node:26-alpine` with `NODE_ENV=production`. Run `npm ci --omit=dev -w @bupa/server`, copy `dist/`, set `USER node`, and expose 3000. Use `CMD ["node", "--enable-source-maps", "dist/server.mjs"]` rather than `npm start`, so `SIGTERM` reaches Node directly and graceful shutdown works.
-  - Add `HEALTHCHECK CMD wget -qO- http://localhost:3000/health/live || exit 1`.
-- **Web image**:
-  - Build with `npm run build -w @bupa/web`.
-  - Serve with `nginxinc/nginx-unprivileged:alpine`, so it doesn't run as root.
-  - `nginx.conf`:
-    - `location /api/ { proxy_pass http://server:3000; }`, forwarding `X-Request-Id` and `X-Forwarded-For`
-    - SPA fallback with `try_files $uri /index.html`
-    - long-lived cache headers for hashed `/assets/`, and `no-cache` for `index.html`
-    - security headers: CSP `default-src 'self'`, `X-Content-Type-Options`, `Referrer-Policy`, and `frame-ancestors 'none'`
-    - gzip
-- **Compose**:
-  - `server`: environment variables taken from `.env.example`, `TRUST_PROXY=true`, and a healthcheck.
-  - `web`: `depends_on: server: condition: service_healthy`, and ports `8080:8080`.
+- **Base images:** `node:26.14-alpine3.25` and `nginxinc/nginx-unprivileged:1.30-alpine3.24`, pinned to a minor version plus the Alpine release.
+  - Write them as **literal `FROM` lines**, not `ARG` defaults, so Dependabot can update them.
+  - The build context is the repo root, and `.dockerignore` excludes `node_modules`, `dist`, test output, `.env*` (except the example), `.git` and `docs`.
+- **Server image:**
+  - The `deps` stage copies **every** workspace `package.json` plus the lockfile and `.npmrc`, because `npm ci` must match the lockfile. It runs `npm ci --ignore-scripts -w @bupa/server -w @bupa/shared`. The build stage runs `npm run build -w @bupa/server`.
+  - The `runtime` stage runs `npm ci --omit=dev --ignore-scripts -w @bupa/server`, then **removes npm**. That's for attack surface only, because npm is in the base layer, so the image doesn't shrink.
+  - It copies `dist/`, runs as `USER node` with `CMD ["node","--enable-source-maps","apps/server/dist/server.mjs"]`, and has a `HEALTHCHECK` on `/health/live`.
+- **Web image:**
+  - The build stage runs `npm ci --ignore-scripts -w @bupa/web -w @bupa/shared --include-workspace-root` (the root provides TypeScript for `tsc`), then `npm run build -w @bupa/web`.
+  - The runtime is nginx-unprivileged (uid 101, :8080), with a `HEALTHCHECK` on `/healthz`.
+- **nginx config:**
+  - `/assets/` is `public, max-age=31536000, immutable`, `/` is `no-cache` with the SPA fallback, and gzip and `server_tokens off` are on.
+  - **The security headers live in a snippet included in each static `location`,** because `add_header` in a location replaces the inherited headers.
+  - The CSP is `default-src 'self'` with no `'unsafe-inline'`, because the build has no inline code.
+  - `/api/` and `/docs` are proxied to the BFF, with `resolver 127.0.0.11 valid=10s` and `set $bff http://server:3000` so the address is re-resolved.
+  - `X-Forwarded-For` is **overwritten** with `$remote_addr` (anti-spoofing, because `TRUST_PROXY=true`).
+  - An incoming `X-Request-Id` is passed on, or nginx's `$request_id` is used.
+- **Compose:**
+  - A shared `x-hardening` anchor applies `read_only`, `cap_drop: [ALL]`, `no-new-privileges` and `restart: unless-stopped` to both services. The BFF also gets `init: true`, and nginx a `tmpfs` at `/tmp`.
+  - The BFF is only `expose`d, never published.
+  - `web` uses `depends_on: server: condition: service_healthy` and publishes `${WEB_PORT:-8080}`.
+  - Settings use `${VAR:-default}`, so the shell or a `.env` file can override them.
 
-**Verify:** `docker compose up --build`. Open http://localhost:8080 and click through the full flow. Check that `docker compose ps` shows both containers as healthy and that `docker image ls` shows reasonably small images.
+**Verify:**
+
+- `docker compose up --build`, then `docker compose ps` shows both containers **healthy**. The images are about 311 MB (server, of which 252 MB is the Node 26 base) and about 93 MB (web).
+- With `curl`, check:
+  - the shell's headers and `no-cache`
+  - an asset that's `immutable` and gzipped
+  - the deep-link fallback
+  - `/api/v1/books` through the proxy, carrying the BFF's headers and an nginx-generated request ID
+  - an incoming `X-Request-Id` being kept
+  - `/docs/json` and `/healthz`
+- **Spoofing:** send `X-Forwarded-For: 6.6.6.6`. The BFF should log the real client address, and `6.6.6.6` should appear nowhere.
+- **Real browser** against :8080 on desktop and mobile: the full flow with **no console errors or CSP violations**, including Swagger UI at `/docs/`. That check found Swagger UI's inline styles being blocked, which was fixed in the server: commit `fix(server): allow Swagger UI inline styles in the docs CSP`.
+- `docker compose stop` should finish in under 1s, with both containers exiting with `0`, and "Shutting down" then "Server closed" in the BFF logs. Finish with `docker compose down`.
+- Known cosmetic issue: `fastify-type-provider-zod` emits an unreferenced `*Input` variant of each registered schema in the OpenAPI document. That's the library's design, and there's no option to change it.
 
 **Commit:** `build(docker): add Dockerfiles, nginx config and docker-compose`
 

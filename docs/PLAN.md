@@ -163,9 +163,9 @@ Layered so the domain logic stays pure and testable:
 ## DevOps
 
 - **Docker**:
-  - Multi-stage `apps/server/Dockerfile` (node:26-alpine, non-root user, HEALTHCHECK).
-  - `apps/web/Dockerfile` builds static assets and serves them with nginx, proxying `/api` to the server and adding SPA fallback and security headers.
-  - `docker-compose.yml` brings everything up with one command at http://localhost:8080.
+  - Multi-stage `apps/server/Dockerfile` (`node:26.14-alpine3.25`, `--ignore-scripts`, production dependencies only, npm removed, non-root, liveness HEALTHCHECK).
+  - `apps/web/Dockerfile` builds static assets and serves them with unprivileged nginx. nginx proxies `/api` and `/docs` to the server (overwriting `X-Forwarded-For`, passing on or generating `X-Request-Id`), and adds the SPA fallback, caching and strict security headers.
+  - `docker-compose.yml` brings everything up with one command at http://localhost:8080. Both containers are read-only, drop all capabilities and set no-new-privileges, and the BFF isn't published (ADR 0014).
 - **GitHub Actions** `ci.yml`, on push and PR:
   - install with `npm ci` (cached)
   - lint, typecheck, unit/integration tests with coverage, build
@@ -187,7 +187,7 @@ Layered so the domain logic stays pure and testable:
   8. Owner names aren't displayed or returned (data minimisation).
   9. Upstream data is cached for a short TTL because it's static reference data.
   10. Mobile is ≤600px.
-- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26, 0011 CSS Modules and design tokens. 0012 TanStack Query, 0013 end-to-end tests against a stub upstream.
+- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26, 0011 CSS Modules and design tokens. 0012 TanStack Query, 0013 end-to-end tests against a stub upstream, 0014 hardened containers behind nginx.
 - **CLAUDE.md**: commands and architecture for future Claude Code sessions (this completes the earlier `/init` request).
 
 ## Execution order (each step is one or more conventional commits)

@@ -62,7 +62,7 @@ Versions I checked against the npm registry on 2026-12-08, with the compatibilit
 | @tanstack/react-query                      | ^5.108                               |                                                                                                                                                                                                                                                                                                                                 |
 | msw                                        | ^3                                   |                                                                                                                                                                                                                                                                                                                                 |
 | @playwright/test                           | ^1.65                                |                                                                                                                                                                                                                                                                                                                                 |
-| tsx / tsup                                 | ^4.23 / **^9.0**                     | tsup is on major 9. If its config options differ from Step 8, check its changelog.                                                                                                                                                                                                                                              |
+| tsx / tsdown                               | ^4.23 / ^0.23                        | **tsdown, not tsup.** tsup's README now says it is "not actively maintained". tsdown needs Node `>=22.18` (see ADR 0010).                                                                                                                                                                                                       |
 
 **Environment check (2026-12-08):**
 
@@ -135,7 +135,7 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 
 **Details:**
 
-- `package.json` points `"exports": { ".": "./src/index.ts" }` at TypeScript source, so nothing needs building. Vite and Vitest consume the source directly, and the server bundles it with tsup (Step 8).
+- `package.json` points `"exports": { ".": "./src/index.ts" }` at TypeScript source, so nothing needs building. Vite and Vitest consume the source directly, and the server bundles it with tsdown (Step 8).
 - Exports:
   - `FILTER_BOOK_TYPES = ['Hardcover'] as const`. These are the only types the API can filter by, because the brief only needs "Hardcover only". Supporting another filter means adding a value here. Book types are deliberately **not** hardcoded anywhere else, so an upstream type we've never seen (say "Audiobook") still appears under Get Books.
   - `ADULT_MIN_AGE = 18`
@@ -176,13 +176,13 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
   - Step 3: runtime `zod`; dev `@bupa/shared`, `vitest`, `@vitest/coverage-v8`, `@types/node@^22`
   - Step 5: nothing new. The upstream client depends on a small `Logger` interface that pino satisfies, not on Fastify.
   - Step 7: `fastify`, `@fastify/{cors,etag,helmet,rate-limit,swagger,swagger-ui}` and `fastify-type-provider-zod`
-  - Step 8: dev `tsx`, `tsup`, `pino-pretty`
+  - Step 8: dev `tsx`, `tsdown` and `pino-pretty`
 
   Put `@bupa/shared` in **devDependencies**. It gets bundled into the build, so the runtime image doesn't need it.
 
   **npm pitfall:** when a package already exists in the tree (zod is pulled in by `@eslint-react`), a later `npm i -D … -w <ws>` can remove it from that workspace's `package.json`. After each install, check the `dependencies` block, and re-run `npm i zod@^4.6.7 -w <ws>` if it's missing.
 
-- Scripts: `typecheck`, `test`, `test:watch`, `test:coverage` now. Step 8 adds `dev` (`tsx watch --env-file-if-exists=.env src/server.ts`), `build` (`tsup`) and `start` (`node --enable-source-maps dist/server.js`), because `src/server.ts` doesn't exist until then.
+- Scripts: `typecheck`, `test`, `test:watch`, `test:coverage` now. Step 8 adds `dev` (`tsx watch --env-file-if-exists=.env src/server.ts`), `build` (`tsdown`) and `start` (`node --enable-source-maps --env-file-if-exists=.env dist/server.mjs`), because `src/server.ts` doesn't exist until then.
 - `loadConfig(env = process.env)`:
   - treats empty strings as unset
   - parses with zod and returns a **frozen** `Config`
@@ -444,30 +444,48 @@ All server checks should pass at 100% coverage.
 
 **Goal:** a runnable, production-buildable server.
 
-**Files:** `src/server.ts`, `tsup.config.ts`
+**Files:**
+
+- `src/server.ts`, `tsdown.config.ts`
+- `apps/server/package.json`: the `dev`, `build` and `start` scripts, and `main`
+- root `package.json`: an `allowScripts` entry (see below)
+
+**Dependencies:** dev `tsdown` (**not tsup**, whose README now says it is "not actively maintained" and points to tsdown, see ADR 0010), `tsx` and `pino-pretty`. `@types/node` goes up to `^26` to match the runtime.
 
 **Details:**
 
 - `server.ts` does the following:
-  - calls `loadConfig()`, and on a `ConfigError` writes it to stderr and runs `process.exit(1)`
-  - wires up `BookOwnersClient`, wraps it in `CachedBookOwnersSource`, then calls `buildApp`
-  - calls `app.listen({ host, port })`
-  - on `SIGTERM` or `SIGINT`, calls `app.close()`, with a 10s timer that forces `process.exit(1)`
-  - logs and exits on `unhandledRejection`
-- `tsup` settings: entry `src/server.ts`, `format: ['esm']`, `platform: 'node'`, `target: 'node22'`, `sourcemap: true`, `clean: true`, and **`noExternal: ['@bupa/shared']`**.
+  - `readConfig()` calls `loadConfig()`. On a `ConfigError`, it writes the message to stderr and runs `process.exit(1)`.
+  - It wires `BookOwnersClient` and wraps it in `CachedBookOwnersSource`, then calls `buildApp`.
+  - The logger uses JSON everywhere except `NODE_ENV=development`, which uses the `pino-pretty` transport.
+  - It registers shutdown handling, then calls `app.listen({ host, port })`.
+- Shutdown handling:
+  - On `SIGTERM` or `SIGINT`, it calls `app.close()`, which stops accepting connections and lets in-flight requests finish, then exits with `0`. An `unref()`'d 10s timer forces `exit(1)` if that hangs.
+  - `unhandledRejection` and `uncaughtException` are logged at `fatal`, then shut down with exit code `1`.
+- `tsdown.config.ts`: entry `src/server.ts`, `format: 'esm'`, `platform: 'node'`, `target: 'node26'`, `sourcemap: true`, `clean: true`, `dts: false`, and `deps: { alwaysBundle: ['@bupa/shared'], onlyBundle: [] }`.
+  - The workspace symlink resolves `@bupa/shared` to local source, so it's inlined.
+  - `onlyBundle: []` makes the build **fail** if anything from `node_modules` gets bundled.
+  - The output is `dist/server.mjs` (about 27 kB). Its only bare imports are the 9 runtime dependencies and Node built-ins.
+- Scripts:
+  - `dev`: `tsx watch --env-file-if-exists=.env src/server.ts`
+  - `build`: `tsdown`
+  - `start`: `node --enable-source-maps --env-file-if-exists=.env dist/server.mjs`
+- **npm 11 blocks dependency install scripts by default.** Only `esbuild` (via `tsx`) has one: a postinstall that checks its binary. `tsx` works without it, because the binary comes from `@esbuild/linux-x64`, so run `npm install-scripts deny esbuild`. That records `"allowScripts": { "esbuild": false }` in the root `package.json`, which is safer than approving it, and silences the warning.
 
-**Verify (against the live API):**
+**Verify:**
 
-```bash
-npm run dev -w @bupa/server
-curl -s localhost:3000/api/v1/books | jq                    # matches the golden "All" data
-curl -s 'localhost:3000/api/v1/books?type=Hardcover' | jq   # matches the golden "Hardcover" data
-curl -si 'localhost:3000/api/v1/books?type=foo'             # 400 application/problem+json
-UPSTREAM_BASE_URL=http://localhost:9 npm run dev -w @bupa/server   # then curl: 502 problem
-npm run build -w @bupa/server && npm start                  # the built bundle works the same
-```
-
-Open http://localhost:3000/docs to see Swagger UI.
+- `npm run build -w @bupa/server` succeeds. Check that `dist/server.mjs` contains no `@bupa/shared` import.
+- Run the **built** bundle against the live API with `NODE_ENV=production node dist/server.mjs`, and check:
+  - `/api/v1/books` and `?type=Hardcover` return the golden lists
+  - `?type=foo` returns a 400 problem, and an unknown route returns a 404 problem
+  - `If-None-Match` gets a `304`
+  - `/docs/` and `/docs/json` both return 200
+  - `/health/ready` may return `503` on a cold start if the upstream fails 4 times in a row (this was observed). That's correct behaviour: the next request succeeds.
+- **Graceful shutdown:** point `UPSTREAM_BASE_URL` at a stub that responds after 1.5s, start a request, and send `SIGTERM` 0.3s later. The request should still get a `200`, and the process should exit with `0`.
+- `PORT=abc UPSTREAM_BASE_URL=ftp://x node dist/server.mjs` should list both problems and exit with `1`.
+- With an unreachable upstream (`UPSTREAM_BASE_URL=http://localhost:9`), books should return a `502` problem and readiness a `503`.
+- `npm run dev -w @bupa/server` should show pretty logs.
+- When scripting these checks, stop the servers using the PID from `$!`. Don't use `pkill -f <pattern>`: it also matches the shell that's running the script.
 
 **Commit:** `feat(server): add entrypoint with graceful shutdown and production build`
 
@@ -641,7 +659,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 - **Server image** (build context is the repo root):
   - `deps` stage: copy the root `package.json` and `package-lock.json` plus every workspace `package.json`, then run `npm ci`.
   - `build` stage: copy the sources and run `npm run build -w @bupa/server`.
-  - `runtime` stage: `node:26-alpine` with `NODE_ENV=production`. Run `npm ci --omit=dev -w @bupa/server`, copy `dist/`, set `USER node`, and expose 3000.
+  - `runtime` stage: `node:26-alpine` with `NODE_ENV=production`. Run `npm ci --omit=dev -w @bupa/server`, copy `dist/`, set `USER node`, and expose 3000. Use `CMD ["node", "--enable-source-maps", "dist/server.mjs"]` rather than `npm start`, so `SIGTERM` reaches Node directly and graceful shutdown works.
   - Add `HEALTHCHECK CMD wget -qO- http://localhost:3000/health/live || exit 1`.
 - **Web image**:
   - Build with `npm run build -w @bupa/web`.

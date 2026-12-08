@@ -40,3 +40,8 @@ We chose plain npm workspaces over pnpm, Turborepo or Nx because they need no ex
 - zod is included in the client bundle (a modest size cost).
 - `@bupa/shared` must stay free of Node-only and browser-only code.
 - Revisit Turborepo or Nx if build and test times grow with more packages.
+
+## Notes
+
+- 2026-12-08: the server bundler is now **tsdown** rather than tsup, because tsup is no
+  longer maintained ([0010](0010-target-node-26-lts.md)). The decision above is unchanged.

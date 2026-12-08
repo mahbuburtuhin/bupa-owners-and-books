@@ -55,7 +55,7 @@ Swagger (`/swagger/v1/swagger.json`) has a single untyped `GET /api/v1/bookowner
 ]
 ```
 
-Book types seen: `Hardcover`, `Paperback`, `Ebook`. Charles (17) is the boundary case and is a child.
+Book types seen: `Hardcover`, `Paperback`, `Ebook`. Only Hardcover is ever used as a filter, because the brief only needs All vs Hardcover. Charles (17) is the boundary case and is a child.
 
 ### Expected outputs (golden fixtures, which match the screenshots)
 
@@ -94,9 +94,9 @@ Layered so the domain logic stays pure and testable:
 - `cache/`: an in-memory TTL cache in front of the upstream call (default 60s), with in-flight request de-duplication. If upstream fails, the last good response is served stale and the failure is logged.
 - `domain/books.ts`: pure functions.
   - `categoriseOwner(age)` returns `adult` if age ≥ 18, otherwise `child`. Age must be a non-negative integer.
-  - `groupBooks(owners, { type? })` filters by type (case-insensitive), groups by category, de-duplicates titles within each group (trimmed, case-insensitive) and sorts with `Intl.Collator('en', { sensitivity: 'base', numeric: true })`.
-- `routes/books.ts`: `GET /api/v1/books?type=Hardcover`. The query is validated against an enum of known book types, and an invalid value gets a 400.
-  - Response: `{ "categories": [{ "key": "adults", "label": "Adults", "books": [{"name","types"}] }, { "key": "children", ... }] }`.
+  - `groupBooks(owners, { type? })` filters by type (case-insensitive, Hardcover only), groups by category, de-duplicates titles within each group (trimmed, case-insensitive) and sorts with `Intl.Collator('en', { sensitivity: 'base', numeric: true })`.
+- `routes/books.ts`: `GET /api/v1/books?type=Hardcover`. The only allowed value is `Hardcover` (case-insensitive, `FILTER_BOOK_TYPES = ['Hardcover']`), so any other value gets a 400.
+  - Response: `{ "categories": [{ "key": "adults", "label": "Adults", "books": ["Great Expectations", "Hamlet", …] }, { "key": "children", ... }] }`.
   - Both categories are always present, even when empty, in a stable order. Response headers are `Cache-Control: public, max-age=30` and an ETag.
 - `routes/health.ts`: `/health/live` and `/health/ready` (ready means the upstream is reachable or the cache is warm).
 - Cross-cutting:
@@ -176,9 +176,9 @@ Layered so the domain logic stays pure and testable:
 - **README.md**: overview, screenshots, quick start (`npm i && npm run dev`, and `docker compose up`), scripts, architecture diagram (Mermaid), API contract, testing, CI, and a "What I'd do next" section (auth, CDN, distributed cache, feature flags, i18n, real telemetry backend).
 - **docs/ASSUMPTIONS.md**, listing every assumption:
   1. Age ≥ 18 is an Adult and ≤ 17 is a Child. A negative, non-integer or missing age makes the owner invalid, so it's excluded and logged.
-  2. Titles are de-duplicated within each category (case-insensitive, trimmed). The brief asks for a list of books, not of ownership records.
+  2. Titles are de-duplicated within each category (case-insensitive, trimmed). The brief asks for a list of books, not of ownership records. The response contains titles only, because that's all the UI displays.
   3. Sorting is case-insensitive using English locale collation, and leading articles are kept, so "The Hobbit" sorts under T, as in the screenshot.
-  4. Type matching is case-insensitive. Hardcover only is a filter action and Get Books resets to all.
+  4. Hardcover is the only filter, because the brief needs nothing else. Type matching is case-insensitive, and books of any type, including unknown ones, appear under Get Books. Hardcover only is a filter action, and Get Books resets to all.
   5. Nothing loads before the first click; a prompt is shown instead, per "When you click Get Books…".
   6. Filtering and grouping happen server-side, because the brief says the server returns grouped data.
   7. Empty categories still show their heading with a "No books" message.

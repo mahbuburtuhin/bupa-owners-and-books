@@ -49,7 +49,7 @@ Versions I checked against the npm registry on 2026-12-08, with the compatibilit
 | nvm              | **not installed**. `.nvmrc` is still useful for CI and other developers, but locally you'd skip `nvm use`.                  |
 | git identity     | **not set**. Run this before the first commit: `git config --global user.name "…"` and `git config --global user.email "…"` |
 
-Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` returns `[{ name, age, books: [{ name, type }] }]`. There's no CORS and no response schema. The types seen are `Hardcover`, `Paperback` and `Ebook`.
+Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` returns `[{ name, age, books: [{ name, type }] }]`. There's no CORS and no response schema. The types seen are `Hardcover`, `Paperback` and `Ebook`. Only **Hardcover** is a filter, because that's all the brief needs. Other types are still read and shown under Get Books.
 
 ---
 
@@ -104,24 +104,30 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 
 **Goal:** a single source of truth for the BFF response, used by both the server (validation and OpenAPI) and the client (parsing the response at runtime).
 
-**Files:** `packages/shared/{package.json,tsconfig.json,src/index.ts}`
+**Files:** `packages/shared/{package.json,tsconfig.json,vitest.config.ts,src/index.ts,test/contract.test.ts}`
 
 **Details:**
 
 - `package.json` points `"exports": { ".": "./src/index.ts" }` at TypeScript source, so nothing needs building. Vite and Vitest consume the source directly, and the server bundles it with tsup (Step 8).
 - Exports:
-  - `BOOK_TYPES = ['Hardcover','Paperback','Ebook'] as const`
+  - `FILTER_BOOK_TYPES = ['Hardcover'] as const`. These are the only types the API can filter by, because the brief only needs "Hardcover only". Supporting another filter means adding a value here. Book types are deliberately **not** hardcoded anywhere else, so an upstream type we've never seen (say "Audiobook") still appears under Get Books.
   - `ADULT_MIN_AGE = 18`
   - `CATEGORY_KEYS = ['adults','children'] as const`
   - `CATEGORY_LABELS` (`adults` → `Adults`, `children` → `Children`)
-  - `BookTypeSchema`: trims the value, matches it case-insensitively against `BOOK_TYPES` and returns the canonical value, so `hardcover` becomes `Hardcover`. Anything else is a validation error.
-  - `BookSchema = { name: string, types: string[] }`. Titles are de-duplicated per category, and `types` lists every format seen for that title, sorted. For example, Hamlet can be both Hardcover and Paperback.
-  - `BookCategorySchema = { key, label, books: Book[] }`
-  - `BooksResponseSchema = { categories: BookCategory[], filter: { type: BookType | null } }`, with `.meta({ id: 'BooksResponse' })` so it becomes a named OpenAPI component
-  - `ProblemDetailsSchema` (RFC 7807): `{ type, title, status, detail?, instance?, requestId? }`
+  - `BookTypeFilterSchema = z.string().transform(canonicaliseFilterType).pipe(z.enum(FILTER_BOOK_TYPES))`. `canonicaliseFilterType` is a private helper that maps `' hardcover '` to `Hardcover`. Any other value then fails the enum check, so the route returns a 400. Using a pipe rather than a custom `transform` with `addIssue` means the **input** JSON Schema is a plain `{ type: 'string' }` (good for OpenAPI query docs), the output is the enum, and the error messages are zod's standard ones.
+  - `BookCategorySchema = { key, label, books: string[] }`. `books` holds **unique titles only**, sorted, because the UI only shows titles and book types are used only for server-side filtering. It has `.meta({ id: 'BookCategory' })`, so it appears as a named OpenAPI component.
+  - `BooksResponseSchema = { categories: BookCategory[], filter: { type: FilterBookType | null } }`, with `.meta({ id: 'BooksResponse' })` so it becomes a named OpenAPI component
+  - `ProblemDetailsSchema` (RFC 9457, which replaced RFC 7807): `{ type, title, status (100 to 599), detail?, instance?, requestId? }`
 - Each schema also exports its type via `z.infer`.
+- Add `zod` explicitly with `npm i zod@^4.6.7 -w @bupa/shared`. `@eslint-react` already pulls zod in transitively, so a plain `npm i zod -w ...` can report success without writing the dependency into `package.json`. Check that the file lists it afterwards.
+- Zod's registry overwrites a duplicate `meta.id` instead of throwing, so the `.meta({ id })` calls are safe when Vite hot-reloads the module.
+- Contract tests (Vitest, with a 100% coverage threshold) cover:
+  - `BookTypeFilterSchema` accepting `Hardcover` in any case or padding, rejecting `Paperback`, `Ebook`, `''` and `hard cover`, and producing `{type:'string'}` for its input JSON Schema
+  - valid and invalid responses: an unknown category, an empty title, a non-string title, and an unsupported filter
+  - problem details `status` bounds
+  - the category order and labels
 
-**Verify:** `npm run typecheck -w @bupa/shared`
+**Verify:** `npm run typecheck -w @bupa/shared` and `npm run test:coverage -w @bupa/shared` pass. From the root, `npm run typecheck` and `npm test` now find the workspace.
 
 **Commit:** `feat(shared): add zod API contract for books response and problem details`
 
@@ -193,11 +199,11 @@ categoriseOwner(age: number): CategoryKey
 compareTitles(a, b): number
 // Intl.Collator('en', { sensitivity: 'base', numeric: true }), with a code-point tie-break
 
-groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
+groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategory[]
 ```
 
 - Filter by type case-insensitively.
-- De-duplicate on the title after `trim().toLocaleLowerCase('en')`. Keep the first spelling seen and collect every type into a `Set`.
+- De-duplicate on the title after `trim().toLocaleLowerCase('en')`, keeping the first spelling seen. Use a `Map<key, title>` per category. The output is plain title strings.
 - Sort with `compareTitles`. Leading articles count, so "The Hobbit" sorts under **T**, which matches the screenshot.
 - Always return both categories in the order `adults`, `children`, even when one is empty.
 - Use a `Record<CategoryKey, Map<...>>` for the buckets rather than a `Map`, which avoids needing non-null assertions.
@@ -207,7 +213,7 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
 - Ages: 17 is a child, 18 is an adult, 0 is a child, and -1 or 17.5 throws.
 - Golden fixture, all books. Adults: `Great Expectations, Gulliver's Travels, Hamlet, Jane Eyre, React: The Ultimate Guide, Wuthering Heights`. Children: `Great Expectations, Hamlet, Little Red Riding Hood, The Hobbit`.
 - Golden fixture, hardcover only. Adults: `Great Expectations, Gulliver's Travels, Hamlet, React: The Ultimate Guide`. Children: `Great Expectations, Little Red Riding Hood`.
-- Duplicate titles across owners and casings merge into one entry with combined `types`.
+- Duplicate titles across owners and casings merge into one entry. For example, Jane's Hardcover "Hamlet" and another adult's Paperback "hamlet" produce a single "Hamlet".
 - Case-insensitive sorting (`apple`, `Banana`, `cherry`) and natural number order (`Book 2` before `Book 10`).
 - Empty input returns two empty categories, and an owner with no books contributes nothing.
 - The type filter matches regardless of the casing of the stored type.
@@ -241,7 +247,7 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
   - An invalid owner (missing, negative or non-integer age) is **skipped**.
   - An invalid book (empty name or type) is **skipped**.
   - `books: null` or a missing `books` field is treated as an empty list.
-  - Known types are canonicalised, so `hardcover` becomes `Hardcover`.
+  - Type strings are trimmed but otherwise kept as they are. The domain compares types case-insensitively, so they don't need canonicalising.
   - When anything is skipped, log one `warn` line with the **indices only**. Owner names are personal data and stay out of the logs.
 - `BookOwnersClient` implements `BookOwnersSource { fetchOwners({ log, requestId }) }`. It takes `fetchFn` as a parameter, defaulting to the global `fetch`, so tests can supply fake responses without MSW on the server.
 
@@ -318,8 +324,8 @@ groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
   6. `@fastify/swagger` with `transform: jsonSchemaTransform` and `transformObject: jsonSchemaTransformObject`, so the `.meta({id})` schemas become components
   7. `@fastify/swagger-ui` at `/docs` with `staticCSP: true`, only when `ENABLE_DOCS` is on
   8. the routes
-- **`GET /api/v1/books?type=<BookType>`**
-  - The query schema is `{ type: BookTypeSchema.optional() }`, and the 200 response schema is `BooksResponseSchema`.
+- **`GET /api/v1/books?type=Hardcover`**
+  - The query schema is `{ type: BookTypeFilterSchema.optional() }`, and the 200 response schema is `BooksResponseSchema`.
   - The handler calls `booksService.getOwners({ log: req.log, requestId: req.id })`, then `groupBooksByOwnerCategory`, and returns `{ categories, filter: { type: type ?? null } }`.
   - It sets `Cache-Control: public, max-age=30`. The etag plugin handles `If-None-Match` and returns 304.
 - **Health routes:**
@@ -341,7 +347,7 @@ Use the type URI `https://bupa-owners-and-books/problems/<slug>`, and document i
 
 - a 200 response with the golden data
 - `?type=hardcover` (lowercase) returning the hardcover data with `filter.type` set to `Hardcover`
-- `?type=foo` returning a 400 problem+json
+- `?type=foo` **and `?type=Paperback`** returning a 400 problem+json, because Hardcover is the only filter
 - 502 and 504 mapping
 - a 404 problem
 - `x-request-id` echoed back when provided and generated when not
@@ -621,7 +627,7 @@ Open http://localhost:3000/docs to see Swagger UI.
   - testing strategy, and CI
   - accessibility notes
   - a "What I'd do next" section: auth, a shared Redis cache, CDN, OpenTelemetry traces and metrics, feature flags, i18n, visual regression tests, contract tests against the upstream
-- **ASSUMPTIONS.md**: the 10 assumptions from PLAN.md, plus anything new you decided while implementing, such as the `types[]` per title decision and not retrying timeouts.
+- **ASSUMPTIONS.md**: the 10 assumptions from PLAN.md, plus anything new you decided while implementing, such as only Hardcover being a filter (per the brief), the response containing titles only, and not retrying timeouts.
 - **ADRs**: use the Context / Decision / Consequences format, with about 10 lines each.
 - **CLAUDE.md**: the commands (including running a single test with `npx vitest run -w @bupa/server test/domain/books.test.ts -t "golden"`), the architecture summary, and the conventions.
 

@@ -172,18 +172,23 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 
 **Details:**
 
-- Dependencies:
-  - runtime: `fastify`, `@fastify/{cors,etag,helmet,rate-limit,swagger,swagger-ui}`, `fastify-type-provider-zod`, `zod`
-  - dev: `@bupa/shared`, `tsx`, `tsup`, `vitest`, `@vitest/coverage-v8`, `@types/node@^22`, `pino-pretty`
+- Dependencies: **add each one in the step that first uses it**, so every commit contains only what that step needs.
+  - Step 3: runtime `zod`; dev `@bupa/shared`, `vitest`, `@vitest/coverage-v8`, `@types/node@^22`
+  - Step 5: `fastify` (for the logger type)
+  - Step 7: `@fastify/{cors,etag,helmet,rate-limit,swagger,swagger-ui}` and `fastify-type-provider-zod`
+  - Step 8: dev `tsx`, `tsup`, `pino-pretty`
 
   Put `@bupa/shared` in **devDependencies**. It gets bundled into the build, so the runtime image doesn't need it.
 
-- Scripts:
-  - `dev`: `tsx watch --env-file-if-exists=.env src/server.ts`
-  - `build`: `tsup`
-  - `start`: `node --enable-source-maps dist/server.js`
-  - `typecheck`, `test`, `test:coverage`
-- `loadConfig(env = process.env)` treats empty strings as unset, parses with zod, and on failure throws a `ConfigError` that lists every invalid variable.
+  **npm pitfall:** when a package already exists in the tree (zod is pulled in by `@eslint-react`), a later `npm i -D … -w <ws>` can remove it from that workspace's `package.json`. After each install, check the `dependencies` block, and re-run `npm i zod@^4.6.7 -w <ws>` if it's missing.
+
+- Scripts: `typecheck`, `test`, `test:watch`, `test:coverage` now. Step 8 adds `dev` (`tsx watch --env-file-if-exists=.env src/server.ts`), `build` (`tsup`) and `start` (`node --enable-source-maps dist/server.js`), because `src/server.ts` doesn't exist until then.
+- `loadConfig(env = process.env)`:
+  - treats empty strings as unset
+  - parses with zod and returns a **frozen** `Config`
+  - on failure, throws a `ConfigError` whose `issues` lists **every** invalid variable, by name only. It never includes the value, because that could be a secret.
+  - Unrelated variables such as `PATH` are ignored.
+- URLs must be **http(s)**. `CORS_ORIGIN` entries are normalised to their origin, so `http://localhost:5173/` becomes `http://localhost:5173`. That matters because CORS compares origins exactly.
 
 | Variable                                  | Default                                 | Rule                                              |
 | ----------------------------------------- | --------------------------------------- | ------------------------------------------------- |
@@ -202,7 +207,13 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 
 - Vitest coverage thresholds: lines, functions and statements at 90%, branches at 85%. Exclude `src/server.ts`.
 
-**Verify:** the tests cover the defaults, number coercion, CORS list parsing, an invalid URL and port causing a `ConfigError` that names both variables, and empty strings falling back to defaults.
+**Verify:** the tests (24, at 100% coverage) cover:
+
+- the defaults, and empty strings falling back to defaults
+- number coercion, CORS list parsing and normalisation, and every spelling of the boolean flags
+- unrelated variables being ignored, and the config being frozen
+- an invalid URL and port producing a `ConfigError` that names both variables, and the invalid value not being echoed
+- a rejection case for every rule: `NODE_ENV=staging`, `PORT=0`, `abc` and `3000.5`, an `ftp://` URL, `UPSTREAM_RETRIES=6`, a negative TTL, a bad CORS entry, and `TRUST_PROXY=yes`
 
 **ADR:** `docs/adr/0006-fastify-and-zod-for-the-bff.md`. Covers Fastify versus Express and NestJS, zod as the single schema library for config, validation and OpenAPI, and why config fails fast at boot.
 

@@ -1,0 +1,22 @@
+{
+  "name": "@bupa/server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend-for-frontend: fetches book owners from the Bupa API and returns books grouped by owner age category.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@bupa/shared": "^1.0.0",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

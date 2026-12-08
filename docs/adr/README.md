@@ -11,6 +11,7 @@ describes. See [0001](0001-record-architecture-decisions.md) for the process and
 | [0003](0003-monorepo-with-shared-contract.md)           | npm workspaces monorepo with a shared zod contract                 | Accepted |
 | [0004](0004-eslint-10-with-maintained-react-plugins.md) | ESLint 10 with @eslint-react and jsx-a11y-x                        | Accepted |
 | [0005](0005-api-scope-follows-the-brief.md)             | API scope follows the brief: Hardcover filter, titles only         | Accepted |
+| [0006](0006-fastify-and-zod-for-the-bff.md)             | Fastify with zod for the BFF; configuration validated at boot      | Accepted |
 
 To add one, copy `template.md` to `NNNN-short-title.md` using the next number, fill it in, and
 add a row above.

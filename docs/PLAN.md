@@ -166,12 +166,12 @@ Layered so the domain logic stays pure and testable:
   - Multi-stage `apps/server/Dockerfile` (`node:26.14-alpine3.25`, `--ignore-scripts`, production dependencies only, npm removed, non-root, liveness HEALTHCHECK).
   - `apps/web/Dockerfile` builds static assets and serves them with unprivileged nginx. nginx proxies `/api` and `/docs` to the server (overwriting `X-Forwarded-For`, passing on or generating `X-Request-Id`), and adds the SPA fallback, caching and strict security headers.
   - `docker-compose.yml` brings everything up with one command at http://localhost:8080. Both containers are read-only, drop all capabilities and set no-new-privileges, and the BFF isn't published (ADR 0014).
-- **GitHub Actions** `ci.yml`, on push and PR:
-  - install with `npm ci` (cached)
-  - lint, typecheck, unit/integration tests with coverage, build
-  - Playwright e2e, uploading the report as an artifact
-  - Docker build check
-- Dependabot config.
+- **GitHub Actions** `ci.yml` (ADR 0015), on pushes to `main`, pull requests and manual runs. Least-privilege permissions, actions pinned to commit SHAs, job timeouts:
+  - **quality:** `npm ci`, then format, lint, typecheck, coverage-gated tests, `npm audit` (high and above) and build
+  - **e2e:** Playwright on the production builds against the stub upstream, uploading the report
+  - **docker:** build, then `up --wait`, then a smoke test that doesn't depend on the upstream
+  - **live-smoke:** weekly, the `@live` test against the real Bupa API
+- Dependabot, weekly for npm, Actions and both Dockerfiles, with minor and patch updates grouped and conventional commit messages.
 
 ## Documentation (a key assessment criterion)
 
@@ -187,7 +187,7 @@ Layered so the domain logic stays pure and testable:
   8. Owner names aren't displayed or returned (data minimisation).
   9. Upstream data is cached for a short TTL because it's static reference data.
   10. Mobile is ≤600px.
-- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26, 0011 CSS Modules and design tokens. 0012 TanStack Query, 0013 end-to-end tests against a stub upstream, 0014 hardened containers behind nginx.
+- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26, 0011 CSS Modules and design tokens. 0012 TanStack Query, 0013 end-to-end tests against a stub upstream, 0014 hardened containers behind nginx, 0015 CI and supply-chain policy.
 - **CLAUDE.md**: commands and architecture for future Claude Code sessions (this completes the earlier `/init` request).
 
 ## Execution order (each step is one or more conventional commits)

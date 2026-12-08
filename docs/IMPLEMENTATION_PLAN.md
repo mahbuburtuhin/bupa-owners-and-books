@@ -27,13 +27,13 @@ Every commit uses the same structure:
 Co-Authored-By: <name> <email>
 ```
 
-| Part      | Rule                                                                                                                                         |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`    | `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci` or `chore`                                                                          |
-| `scope`   | **Always present.** One of `repo` (root tooling and config), `shared`, `server`, `web`, `e2e`, `docker`, `github`, `adr`, `plan` or `readme` |
-| `summary` | Imperative mood ("add", not "added"), starts lower case, no trailing period. The whole subject line is **72 characters or fewer**            |
-| body      | Always a bullet list (`- `), never a paragraph. Explain what and why, not how. Wrap at 72 columns                                            |
-| footer    | A `Co-Authored-By:` trailer when the commit was AI-assisted                                                                                  |
+| Part      | Rule                                                                                                                                                                                          |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`    | `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci` or `chore`                                                                                                                           |
+| `scope`   | **Always present.** One of `repo` (root tooling and config), `shared`, `server`, `web`, `e2e`, `docker`, `github`, `adr`, `plan`, `readme` or `deps` (dependency updates, used by Dependabot) |
+| `summary` | Imperative mood ("add", not "added"), starts lower case, no trailing period. The whole subject line is **72 characters or fewer**                                                             |
+| body      | Always a bullet list (`- `), never a paragraph. Explain what and why, not how. Wrap at 72 columns                                                                                             |
+| footer    | A `Co-Authored-By:` trailer when the commit was AI-assisted                                                                                                                                   |
 
 Check the subject length before committing: `git log -1 --format=%s | awk '{print length}'`.
 
@@ -752,22 +752,38 @@ All server checks should pass at 100% coverage.
 
 ## Step 14 — CI (GitHub Actions) and Dependabot
 
-**Goal:** every push and pull request is checked automatically.
+**Goal:** every push and pull request is checked automatically ([ADR 0015](./adr/0015-ci-pipeline-and-supply-chain-policy.md)).
 
-**Files:** `.github/workflows/ci.yml`, `.github/dependabot.yml`
+**Files:** `.github/workflows/ci.yml`, `.github/dependabot.yml`, `docs/adr/0015-…`, plus the `deps` scope in the commit convention
 
 **Details:**
 
-- Triggers: `push` to `main` and `pull_request`. Settings:
+- **Triggers:** `push` to `main`, `pull_request`, `workflow_dispatch`, and a weekly `schedule` for the live smoke test.
+- **Workflow settings:**
   - `permissions: contents: read`
-  - `concurrency` with cancel-in-progress
-- Jobs:
-  1. **quality**: `actions/setup-node` with `node-version-file: .nvmrc` and `cache: npm`. Then `npm ci`, `format:check`, `lint`, `typecheck`, `test:coverage` and `build`. Upload the coverage as an artifact.
-  2. **e2e** (needs `quality`): `npm ci`, `npx playwright install --with-deps chromium`, `npm run build`, `npm run test:e2e`. Upload `playwright-report` with `if: always()`.
-  3. **docker** (needs `quality`): `docker compose build`, or `docker/build-push-action` with `push: false`.
-- Dependabot: weekly updates for `npm`, `github-actions` and `docker`. Group the minor and patch updates.
+  - `concurrency`, which cancels superseded runs on pull requests only
+  - `HUSKY: '0'`
+  - a timeout on every job
+- **Pin every action to a full commit SHA** with a `# vX.Y.Z` comment. Look the SHA up with `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`. At the time of writing: `actions/checkout` v7.0.1, `actions/setup-node` v7.2.0 and `actions/upload-artifact` v7.0.2.
+- **Jobs:**
+  1. **quality:** `setup-node` with `node-version-file: .nvmrc` and `cache: npm`. Then `npm ci`, `format:check`, `lint`, `typecheck`, `test:coverage`, `npm audit --omit=dev --audit-level=high` and `build`. Upload the coverage folders.
+  2. **e2e** (needs quality): `npm ci`, `npx playwright install --with-deps chromium`, `npm run build`, `npm run test:e2e`. Upload `e2e/playwright-report` and `e2e/test-results` with `if: always()`.
+  3. **docker** (needs quality): `docker compose build`, then `docker compose up --detach --wait --wait-timeout 120`. Smoke test with `curl`: `/healthz`, the shell's `<div id="root">`, `"openapi":"3.1.0"` from `/docs/json`, and `/problems/validation-error` from `?type=foo`, none of which depend on the upstream. Run `docker compose logs` on failure and `down` always.
+  4. **live-smoke** (on the schedule and `workflow_dispatch` only): `npm run e2e:live -w @bupa/e2e` against the real Bupa API.
+- **Dependabot:**
+  - weekly (Monday, `Australia/Sydney`) for `npm` at `/`, `github-actions` at `/`, and `docker` in `directories: [/apps/server, /apps/web]`
+  - `groups` with `update-types: [minor, patch]` per ecosystem
+  - `commit-message` prefixes of `build` or `ci` with `include: scope`, which gives `build(deps): …`
 
-**Verify:** push to a GitHub branch and confirm all three jobs are green.
+**Verify:**
+
+- `docker run --rm -v "$PWD":/repo:ro -w /repo rhysd/actionlint` should report no issues.
+- `check-jsonschema --builtin-schema vendor.github-workflows .github/workflows/ci.yml` and `--builtin-schema vendor.dependabot .github/dependabot.yml` should both pass. Run them in a throwaway `python:3.13-alpine` container.
+- Run each job's steps locally:
+  - `quality` from a clean `rm -rf node_modules && npm ci` with `HUSKY=0 CI=true`
+  - `e2e` with `CI=true`. This exposed a parallelism race, fixed in `fix(e2e): run serially …`
+  - `docker` using the exact smoke commands
+- After pushing to GitHub, all jobs should be green. Running `live-smoke` once via **Run workflow** confirms it too.
 
 **Commit:** `ci(github): add Actions pipeline and Dependabot`
 

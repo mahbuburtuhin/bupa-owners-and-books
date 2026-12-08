@@ -56,3 +56,8 @@ that's still fresh. The response must also match the shared contract
   `src/api/zodConfig.ts` sets `z.config({ jitless: true })` and is imported first in
   `booksApi.ts`, so it runs before `@bupa/shared` creates its schemas. An e2e test now runs
   the whole flow under the production CSP and fails on any violation.
+- 2026-12-08 (final review): `useBooks` loads `booksApi` (and with it zod and the contract,
+  about 30% of the JavaScript) with a dynamic `import()` on the first request. Nothing is
+  fetched before the first click (A18), so none of it belongs on the critical path. The
+  initial bundle went from 105 to 81 kB gzipped, and Lighthouse mobile performance from 74
+  to 100 (Total Blocking Time from 1,630 to 80 ms).

@@ -27,13 +27,13 @@ Every commit uses the same structure:
 Co-Authored-By: <name> <email>
 ```
 
-| Part      | Rule                                                                                                                                                                                          |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`    | `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci` or `chore`                                                                                                                           |
-| `scope`   | **Always present.** One of `repo` (root tooling and config), `shared`, `server`, `web`, `e2e`, `docker`, `github`, `adr`, `plan`, `readme` or `deps` (dependency updates, used by Dependabot) |
-| `summary` | Imperative mood ("add", not "added"), starts lower case, no trailing period. The whole subject line is **72 characters or fewer**                                                             |
-| body      | Always a bullet list (`- `), never a paragraph. Explain what and why, not how. Wrap at 72 columns                                                                                             |
-| footer    | A `Co-Authored-By:` trailer when the commit was AI-assisted                                                                                                                                   |
+| Part      | Rule                                                                                                                                                                                                                                |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`    | `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci` or `chore`                                                                                                                                                         |
+| `scope`   | **Always present.** One of `repo` (root tooling and config), `shared`, `server`, `web`, `e2e`, `docker`, `github`, `adr`, `plan`, `readme` `deps` or `deps-dev` (dependency updates from Dependabot, which also capitalises "Bump") |
+| `summary` | Imperative mood ("add", not "added"), starts lower case, no trailing period. The whole subject line is **72 characters or fewer**                                                                                                   |
+| body      | Always a bullet list (`- `), never a paragraph. Explain what and why, not how. Wrap at 72 columns                                                                                                                                   |
+| footer    | A `Co-Authored-By:` trailer when the commit was AI-assisted                                                                                                                                                                         |
 
 Check the subject length before committing: `git log -1 --format=%s | awk '{print length}'`.
 

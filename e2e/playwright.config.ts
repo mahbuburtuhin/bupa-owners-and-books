@@ -17,6 +17,7 @@ const BFF_PORT = 3100;
 const WEB_PORT = 4180;
 
 const stubServer = {
+  stdout: 'pipe' as const,
   command: 'node stub-upstream.ts',
   url: `http://127.0.0.1:${STUB_PORT}/health`,
   env: { STUB_PORT: String(STUB_PORT) },
@@ -24,6 +25,8 @@ const stubServer = {
 };
 
 const bffServer = {
+  // stdout (JSON logs) stays quiet: failure-mode tests log expected errors. Start-up
+  // failures go to stderr, which Playwright always shows.
   command: 'node --enable-source-maps ../apps/server/dist/server.mjs',
   url: `http://127.0.0.1:${BFF_PORT}/health/live`,
   reuseExistingServer: false,
@@ -43,7 +46,10 @@ const bffServer = {
 };
 
 const webServer = {
-  command: `npm run preview -w @bupa/web -- --port ${WEB_PORT} --strictPort`,
+  stdout: 'pipe' as const,
+  // Bind explicitly: Vite's default `localhost` resolves to ::1 first on hosts that map
+  // localhost to IPv6 too (e.g. GitHub's Ubuntu runners), which the IPv4 URL below never reaches.
+  command: `npm run preview -w @bupa/web -- --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
   cwd: '..',
   url: `http://127.0.0.1:${WEB_PORT}`,
   env: { API_PROXY_TARGET: `http://127.0.0.1:${BFF_PORT}` },

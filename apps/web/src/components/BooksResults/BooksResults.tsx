@@ -1,5 +1,6 @@
 import type { BooksResponse } from '@bupa/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { ApiError } from '../../api/ApiError';
 import type { BooksFilter } from '../../api/booksApi';
 import { BookCategory } from '../BookCategory/BookCategory';
@@ -40,6 +41,19 @@ export function summarise({ categories, filter }: BooksResponse): string {
 }
 
 export function BooksResults({ filter, query }: BooksResultsProps) {
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const shouldFocusResultsRef = useRef(false);
+
+  // "Try again" disappears once the retry succeeds, which would drop keyboard focus to
+  // <body>. Move it to the results instead. "Try again" is only offered in an error state,
+  // so a successful retry always flips `isSuccess` to true, even if the data is unchanged.
+  useEffect(() => {
+    if (shouldFocusResultsRef.current && query.isSuccess) {
+      shouldFocusResultsRef.current = false;
+      resultsRef.current?.focus();
+    }
+  }, [query.isSuccess]);
+
   if (filter === null) {
     return (
       <StatusMessage>
@@ -50,7 +64,13 @@ export function BooksResults({ filter, query }: BooksResultsProps) {
 
   if (query.isPending) return <StatusMessage>Loading books…</StatusMessage>;
 
-  const retry = { label: 'Try again', onClick: () => void query.refetch() };
+  const retry = {
+    label: 'Try again',
+    onClick: () => {
+      shouldFocusResultsRef.current = true;
+      void query.refetch();
+    },
+  };
 
   // No data at all: the first fetch for this view failed.
   if (query.data === undefined) {
@@ -73,7 +93,15 @@ export function BooksResults({ filter, query }: BooksResultsProps) {
 
   return (
     <>
-      <div className={styles.categories} aria-busy={query.isFetching}>
+      <div
+        ref={resultsRef}
+        className={styles.categories}
+        role="group"
+        aria-label="Books"
+        aria-busy={query.isFetching}
+        // Focusable from script only (after a retry), not part of the Tab order.
+        tabIndex={-1}
+      >
         {data.categories.map((category) => (
           <BookCategory key={category.key} category={category} hardcoverOnly={hardcoverOnly} />
         ))}

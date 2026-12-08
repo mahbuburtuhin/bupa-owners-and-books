@@ -7,6 +7,11 @@
   transition: opacity 150ms ease-in;
 }
 
+/* Receives focus after a retry; the content change is the cue, so no ring is needed. */
+.categories:focus {
+  outline: none;
+}
+
 /* Refreshing a list that is already shown. */
 .categories[aria-busy='true'] {
   opacity: 0.6;

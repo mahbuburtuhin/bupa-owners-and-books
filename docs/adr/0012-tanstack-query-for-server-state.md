@@ -48,3 +48,11 @@ that's still fresh. The response must also match the shared contract
 - The query cache is per tab and in memory, which is appropriate for reference data.
 - Tests create a fresh `QueryClient` each time, with `retryDelay: 0`, so retries are fast
   and no state leaks between tests.
+
+## Notes
+
+- 2026-12-08 (final review): zod v4 probes for `new Function` **when object schemas are
+  created**, and the app's CSP (no eval) reported that as a violation on every page.
+  `src/api/zodConfig.ts` sets `z.config({ jitless: true })` and is imported first in
+  `booksApi.ts`, so it runs before `@bupa/shared` creates its schemas. An e2e test now runs
+  the whole flow under the production CSP and fails on any violation.

@@ -1,3 +1,5 @@
+// Must stay the first import: it configures zod before the shared schemas are created.
+import './zodConfig';
 import { BooksResponseSchema, ProblemDetailsSchema, type BooksResponse } from '@bupa/shared';
 import { ApiError } from './ApiError';
 

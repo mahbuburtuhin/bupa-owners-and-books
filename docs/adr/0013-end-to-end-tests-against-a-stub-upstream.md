@@ -60,3 +60,7 @@
   production behaviour, because all requests are for the same resource, but it breaks the
   per-request stub modes. A serial run takes about 38s. Three repeated CI-mode runs
   (78 tests) passed with no flaky results.
+- 2026-12-08 (final review): `vite preview` now sends the **production CSP**, read from
+  `apps/web/nginx/security-headers.conf` so there's one source of truth. The e2e suite
+  therefore runs under the real policy, and `csp.spec.ts` fails on any violation. It caught
+  zod's eval probe when that fix was removed.

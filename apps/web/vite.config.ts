@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
@@ -9,10 +10,30 @@ const apiProxy = {
   '/api': { target: process.env.API_PROXY_TARGET ?? 'http://localhost:3000', changeOrigin: true },
 };
 
+/**
+ * The production Content-Security-Policy, read from the nginx config so there is one source
+ * of truth. `vite preview` (which the e2e tests use) sends it too, so the tests run under the
+ * real policy. The dev server doesn't, because Vite's hot reload relies on inline scripts.
+ */
+function productionCsp(): string {
+  const nginxHeaders = readFileSync(
+    new URL('./nginx/security-headers.conf', import.meta.url),
+    'utf8',
+  );
+  const csp = /add_header Content-Security-Policy "([^"]+)"/.exec(nginxHeaders)?.[1];
+  if (!csp) throw new Error('Content-Security-Policy not found in nginx/security-headers.conf');
+  return csp;
+}
+
 export default defineConfig({
   plugins: [react()],
   server: { port: 5173, strictPort: true, proxy: apiProxy },
-  preview: { port: 4173, strictPort: true, proxy: apiProxy },
+  preview: {
+    port: 4173,
+    strictPort: true,
+    proxy: apiProxy,
+    headers: { 'Content-Security-Policy': productionCsp() },
+  },
   build: { sourcemap: true },
   test: {
     environment: 'jsdom',

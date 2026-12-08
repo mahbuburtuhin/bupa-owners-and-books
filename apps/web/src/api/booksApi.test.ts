@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { allBooks, hardcoverBooks, upstreamUnavailable } from '../test/fixtures';
 import { BOOKS_URL, requests, server } from '../test/server';
 import { ApiError } from './ApiError';
@@ -15,6 +16,12 @@ async function rejection(promise: Promise<unknown>): Promise<ApiError> {
   if (!(error instanceof ApiError)) throw error;
   return error;
 }
+
+describe('zod configuration', () => {
+  it('parses without JIT, so the CSP (no eval) is never probed', () => {
+    expect(z.config().jitless).toBe(true);
+  });
+});
 
 describe('booksUrl', () => {
   it('uses the same-origin API path, adding the filter only for hardcover', () => {

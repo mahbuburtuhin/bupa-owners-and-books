@@ -641,32 +641,53 @@ All server checks should pass at 100% coverage.
 
 ## Step 12 — End-to-end tests (Playwright)
 
-**Goal:** real-browser tests of the whole stack at both breakpoints, run deterministically.
+**Goal:** real-browser tests of the production builds at both breakpoints, run deterministically ([ADR 0013](./adr/0013-end-to-end-tests-against-a-stub-upstream.md)).
 
 **Files:**
 
-- `e2e/{package.json,playwright.config.ts,tsconfig.json}`
-- `e2e/stub-upstream.ts`
-- `e2e/tests/books.spec.ts`
+- `e2e/{package.json,playwright.config.ts,tsconfig.json,stub-upstream.ts}`, `e2e/fixtures/book-owners.json`
+- `e2e/tests/{books,accessibility,layout.desktop,layout.mobile}.spec.ts`, plus `support.ts` and `layout.shared.ts`
+- the root `eslint.config.js` gains `eslint-plugin-playwright` (`flat/recommended`), scoped to `e2e/tests/**`
+- `docs/adr/0013-…`
+
+**Dependencies:**
+
+- e2e: `@playwright/test`, `@axe-core/playwright` and `@types/node@^26`
+- root: `eslint-plugin-playwright`, which supports ESLint 10
+- Check `e2e/package.json` after the root install: the dropped-dependency pitfall wiped it here.
 
 **Details:**
 
-- `stub-upstream.ts` is a tiny `node:http` server on port 4010 that serves the golden fixture at `/api/v1/bookowners`. Make it return a 500 when the `X-Stub-Fail` header is set, if you want to test the error path. Otherwise, route-mock the browser call for that case.
-- `webServer` in the Playwright config starts three processes:
-  1. the stub upstream on `:4010`
-  2. the **built** server on `:3000`, with `UPSTREAM_BASE_URL=http://localhost:4010`
-  3. `vite preview` on `:4173`, which proxies `/api`
-- Two projects: `desktop` (1280×800) and `mobile` (`devices['iPhone 13']`, 390px wide).
-- Specs:
-  - the full flow from Step 11, items 2 to 4
-  - **layout**: on desktop both category sections share the same `boundingBox().y`; on mobile the second section is below the first
-  - the error state (via `page.route` returning a 502)
-  - a keyboard-only flow
-  - **axe in a real browser** with `@axe-core/playwright`, **including `color-contrast`** (which jsdom can't measure), on both projects and in each state
-- A `@live` tagged smoke test hits the real Bupa API and is excluded by default with `grepInvert: /@live/`.
-- The `e2e` script runs `playwright test`.
+- **Stub upstream** (`node stub-upstream.ts`, run with Node 26's native type stripping, and `erasableSyntaxOnly` in its tsconfig):
+  - serves the captured valid payload by default
+  - chooses a failure mode from `x-request-id`: `e2e-upstream-{500|empty|partial|flaky}-<uuid>`
+  - `flaky` fails once per ID, then succeeds
+- **Processes started by `webServer`** (dedicated ports, `reuseExistingServer: false`):
+  - the stub on :4010
+  - the **built** BFF on :3100, with `CACHE_TTL_MS=0`, `CACHE_MAX_STALE_MS=0`, `UPSTREAM_RETRIES=1` and a high rate limit
+  - `npm run preview -w @bupa/web -- --port 4180`, with `API_PROXY_TARGET` pointing at the BFF
+- `E2E_UPSTREAM=live` drops the stub and points the BFF at the real API, for `@live` tests only. Otherwise the config sets `grepInvert: /@live/`.
+- **Error paths go through the whole stack.** `upstreamWill(page, mode)` uses `page.route` only to add the `x-request-id`. The request still goes through the proxy and the BFF's retry and validation to the stub.
+- **Projects:**
+  - `desktop`: Desktop Chrome at 1280×800, ignoring `*.mobile.spec.ts`
+  - `mobile`: Pixel 7 (412px), ignoring `*.desktop.spec.ts`
+  - Pixel 7 rather than iPhone, because Playwright's iPhone profiles default to WebKit. Per-project files avoid conditionals and skips, which the Playwright lint rules flag.
+- **Specs:**
+  - books (both projects): the idle prompt; all, then hardcover, then all, with exact titles; keyboard alone
+  - errors: a 500 shown with its reference, then **Try again** recovering; a partial payload never shown; a flaky upstream hidden by the retry
+  - desktop layout: brand blue `rgb(0, 121, 200)`; side by side without card borders; "Hardcover only" left of "Get Books" on one row; **600px gives mobile and 601px desktop**
+  - mobile layout: stacked cards (2px border, `5px 5px 0` shadow); "Get Books" above "Hardcover only"
+  - axe (both projects): WCAG 2.2 AA **including colour contrast**, in the idle, all, hardcover and error states
+  - `@live`: the golden lists from the real API
 
-**Verify:** `npx playwright install chromium`, then `npm run build && npm run test:e2e`.
+**Verify:**
+
+- `npm run build && npm run test:e2e` gives **26 passed** in about 16s, and no servers are left on :4010, :3100 or :4180.
+- `npm run e2e:live -w @bupa/e2e` gives 2 passed.
+- **Mutation check:** change the breakpoint to `width > 640px`, rebuild the web app, and the 600px test should fail. Then restore the file.
+- **On this WSL machine,** export `LD_LIBRARY_PATH=~/.cache/ms-playwright/locallibs/root/usr/lib/x86_64-linux-gnu` first (see Step 9). CI uses `npx playwright install --with-deps chromium`.
+
+**ADR:** `docs/adr/0013-end-to-end-tests-against-a-stub-upstream.md`
 
 **Commit:** `test(e2e): add Playwright tests for desktop and mobile flows`
 

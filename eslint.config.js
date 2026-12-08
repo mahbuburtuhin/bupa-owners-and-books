@@ -3,6 +3,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import eslintReact from '@eslint-react/eslint-plugin';
 import jsxA11y from 'eslint-plugin-jsx-a11y-x';
+import playwright from 'eslint-plugin-playwright';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 
@@ -36,6 +37,8 @@ export default defineConfig(
     files: ['apps/web/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
   },
+  // End-to-end tests: catches missing awaits on Playwright assertions, focused tests, etc.
+  { ...playwright.configs['flat/recommended'], files: ['e2e/tests/**/*.ts'] },
   {
     files: ['**/*.config.{js,ts}', 'e2e/**/*.ts', '**/scripts/**'],
     rules: { 'no-console': 'off' },

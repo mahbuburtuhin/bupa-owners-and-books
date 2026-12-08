@@ -1,0 +1,18 @@
+{
+  "name": "@bupa/e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "End-to-end tests: real browser, built web app, built BFF and a stub upstream.",
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "e2e:live": "E2E_UPSTREAM=live playwright test --grep @live",
+    "e2e:report": "playwright show-report",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11"
+  }
+}

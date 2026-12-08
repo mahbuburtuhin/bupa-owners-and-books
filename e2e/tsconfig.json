@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    // stub-upstream.ts runs on Node's native type stripping, which only supports erasable syntax.
+    "erasableSyntaxOnly": true
+  },
+  "include": ["*.ts", "tests/**/*.ts"]
+}

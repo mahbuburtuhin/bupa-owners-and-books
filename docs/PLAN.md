@@ -154,9 +154,9 @@ Layered so the domain logic stays pure and testable:
   - empty categories
   - axe a11y checks
 - **E2E (Playwright)**:
-  - Runs against the real built server with the upstream stubbed by a fixture server, so it's deterministic.
-  - Desktop (1280px) and mobile (≤600px, e.g. 390px) projects that assert the layout differs (columns side by side vs stacked).
-  - Keyboard-only flow.
+  - Runs the **built** web app and BFF, with the upstream replaced by a stub, so it's deterministic. Each test picks the stub's failure mode through the forwarded `x-request-id`, so error paths go through the real BFF (ADR 0013).
+  - Desktop (1280px) and mobile (Pixel 7, 412px) projects that assert the layout differs (columns side by side versus stacked cards), plus an exact check at 600px and 601px.
+  - Keyboard-only flow, and axe at WCAG 2.2 AA including colour contrast.
   - Optional `@live` smoke test tag that hits the real Bupa API.
 - Coverage thresholds enforced in CI (around 90% for the domain and server layers).
 
@@ -187,7 +187,7 @@ Layered so the domain logic stays pure and testable:
   8. Owner names aren't displayed or returned (data minimisation).
   9. Upstream data is cached for a short TTL because it's static reference data.
   10. Mobile is ≤600px.
-- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26, 0011 CSS Modules and design tokens. 0012 TanStack Query.
+- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26, 0011 CSS Modules and design tokens. 0012 TanStack Query, 0013 end-to-end tests against a stub upstream.
 - **CLAUDE.md**: commands and architecture for future Claude Code sessions (this completes the earlier `/init` request).
 
 ## Execution order (each step is one or more conventional commits)

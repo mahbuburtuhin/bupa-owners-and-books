@@ -15,9 +15,12 @@ export interface FetchContext {
   requestId?: string;
 }
 
-/** Source of validated book owners. The cache (Step 6) and the tests depend on this. */
+/**
+ * Source of validated book owners. Implemented by the upstream client and by the cache that
+ * decorates it; the result is shared between requests, so it is read-only.
+ */
 export interface BookOwnersSource {
-  fetchOwners(context: FetchContext): Promise<BookOwner[]>;
+  fetchOwners(context: FetchContext): Promise<readonly BookOwner[]>;
 }
 
 export interface BookOwnersClientOptions {

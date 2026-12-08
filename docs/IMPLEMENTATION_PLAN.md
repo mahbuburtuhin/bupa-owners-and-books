@@ -328,31 +328,44 @@ groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategor
 
 ---
 
-## Step 6 — Caching service
+## Step 6 — Caching layer
 
-**Goal:** reduce upstream load and survive upstream outages.
+**Goal:** reduce upstream load and hide upstream failures from users.
 
-**Files:** `src/services/bookOwnersService.ts`, `test/services/bookOwnersService.test.ts`
+**Files:**
+
+- `src/services/cachedBookOwnersSource.ts`, `test/services/cachedBookOwnersSource.test.ts`
+- `src/upstream/bookOwnersClient.ts`: `BookOwnersSource.fetchOwners` now returns `readonly BookOwner[]`, because cached data is shared between requests
+- `docs/adr/0008-in-memory-cache-with-stale-if-error.md`, and assumption A13 in `docs/ASSUMPTIONS.md`
 
 **Details:**
 
-- `new BookOwnersService(source, { ttlMs, maxStaleMs, now? })`
-- `getOwners(ctx)` behaves like this:
-  - A fresh cache entry is returned from memory.
-  - Otherwise it shares a **single in-flight promise** across concurrent callers (`this.inFlight ??= this.refresh().finally(clear)`).
-- `refresh` failure handling: if a cached entry exists and `now - expiresAt <= maxStaleMs`, it logs a warning and returns the stale data (stale-if-error). Otherwise it rethrows.
-- A `hasData` getter reports whether any data has been cached, for the readiness check.
-- Document that the cache is per process and needs Redis if the service is scaled out.
+- `new CachedBookOwnersSource(source, { ttlMs, maxStaleMs, now? })` is a **decorator** that implements the same `BookOwnersSource` interface as the upstream client. The route (Step 7) depends only on that interface, and tests can pass a plain fake.
+- `fetchOwners(ctx)`:
+  - If `now < expiresAt`, it returns the cached owners.
+  - Otherwise, concurrent callers share **one in-flight refresh** (`this.inFlight ??= this.refresh(ctx).finally(clear)`). The refresh runs with the first caller's context.
+- `refresh` failure handling: if an entry exists and `now - expiresAt <= maxStaleMs`, it logs `warn { err, staleForMs }` and returns the stale owners (stale-if-error). Otherwise it rethrows. A failed refresh never replaces the entry, and the next success starts a new TTL.
+- A `hasData` getter is true once any fetch has succeeded, for the readiness check.
+- The class comment documents that the cache is per process, and that Redis is the option if the service is scaled out.
 
-**Verify:** the tests use a fake clock and cover:
+**Verify:** 15 tests use an injected clock and deferred promises to cover:
 
-- a cache hit within the TTL makes one upstream call
-- an expired entry triggers a refetch
-- 5 concurrent calls make 1 upstream call
-- stale data is served within `maxStaleMs` and an error is thrown once that window passes
+- a hit within the TTL (one upstream call)
+- a refetch at exactly the TTL
 - `ttlMs: 0` always refetches
+- the default system clock (using fake timers)
+- 5 concurrent calls making 1 upstream call
+- a concurrent failure rejecting every caller, followed by a fresh attempt
+- coalesced refresh of an expired entry
+- stale data served within the window, including **exactly at** its end, and an error just after it
+- `maxStaleMs: 0` disabling stale data
+- recovery after an outage
+- no cache yet, so the error propagates
+- `hasData` before, after and while stale
 
-**ADR:** `docs/adr/0008-in-memory-cache-with-stale-if-error.md`. Covers the TTL and stale windows, request coalescing, and the per-process limitation with Redis as the scale-out path.
+All server checks should pass at 100% coverage.
+
+**ADR:** `docs/adr/0008-in-memory-cache-with-stale-if-error.md`. Covers no cache versus an HTTP cache versus Redis versus in-process caching, the TTL and stale windows, request coalescing, caching only validated data, the per-process limitation, and the circuit-breaker or stale-while-revalidate follow-ups.
 
 **Commit:** `feat(server): add read-through cache with stale-if-error`
 
@@ -371,7 +384,7 @@ groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategor
 
 **Details:**
 
-- `buildApp({ config, booksService, logger? }): Promise<FastifyInstance>`. Taking the service as a parameter means tests can pass in a fake service.
+- `buildApp({ config, booksSource, logger? }): Promise<FastifyInstance>`, where `booksSource` is a `CachedBookOwnersSource` (it needs `hasData` for readiness). Taking the source as a parameter means tests can pass in a fake service.
 - Fastify options:
   - `requestIdHeader: 'x-request-id'`
   - `genReqId` uses `crypto.randomUUID()`
@@ -389,7 +402,7 @@ groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategor
   8. the routes
 - **`GET /api/v1/books?type=Hardcover`**
   - The query schema is `{ type: BookTypeFilterSchema.optional() }`, and the 200 response schema is `BooksResponseSchema`.
-  - The handler calls `booksService.getOwners({ log: req.log, requestId: req.id })`, then `groupBooksByOwnerCategory`, and returns `{ categories, filter: { type: type ?? null } }`.
+  - The handler calls `booksSource.fetchOwners({ log: req.log, requestId: req.id })`, then `groupBooksByOwnerCategory`, and returns `{ categories, filter: { type: type ?? null } }`.
   - It sets `Cache-Control: public, max-age=30`. The etag plugin handles `If-None-Match` and returns 304.
 - **Health routes:**
   - `GET /health/live` always returns `200 { status: 'ok' }`.
@@ -433,7 +446,7 @@ Use the type URI `https://bupa-owners-and-books/problems/<slug>`, and document i
 
 - `server.ts` does the following:
   - calls `loadConfig()`, and on a `ConfigError` writes it to stderr and runs `process.exit(1)`
-  - wires up `BookOwnersClient` and `BookOwnersService`, then `buildApp`
+  - wires up `BookOwnersClient`, wraps it in `CachedBookOwnersSource`, then calls `buildApp`
   - calls `app.listen({ host, port })`
   - on `SIGTERM` or `SIGINT`, calls `app.close()`, with a 10s timer that forces `process.exit(1)`
   - logs and exits on `unhandledRejection`

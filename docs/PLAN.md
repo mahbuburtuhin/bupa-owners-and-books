@@ -93,7 +93,7 @@ Layered so the domain logic stays pure and testable:
 
 - `config/`: environment variables validated with zod (`PORT`, `UPSTREAM_BASE_URL`, `UPSTREAM_TIMEOUT_MS`, `CACHE_TTL_MS`, `CORS_ORIGIN`, `LOG_LEVEL`, `RATE_LIMIT_*`). The app fails fast on bad config. A `.env.example` is committed.
 - `upstream/bookOwnersClient.ts`: native `fetch` with a per-attempt `AbortSignal.timeout`, and up to 3 retries with jittered backoff for network errors, 408/429/5xx, empty bodies and invalid payloads. Validation is **strict**: if any record is invalid, the whole response is rejected and retried, so partial data is never served (ADR 0007). `books: null` is treated as an empty list.
-- `cache/`: an in-memory TTL cache in front of the upstream call (default 60s), with in-flight request de-duplication. If upstream fails, the last good response is served stale and the failure is logged.
+- `services/cachedBookOwnersSource.ts`: an in-memory, read-through cache of the **validated** owners (TTL 60s). It's a decorator implementing the same interface as the upstream client, and it coalesces concurrent refreshes. If a refresh fails, data up to 1h stale is served and the failure is logged (ADR 0008).
 - `domain/books.ts`: pure functions.
   - `categoriseOwner(age)` returns `adult` if age ≥ 18, otherwise `child`. Age must be a non-negative integer.
   - `groupBooks(owners, { type? })` filters by type (case-insensitive, Hardcover only), groups by category, de-duplicates titles within each group (trimmed, case-insensitive) and sorts with `Intl.Collator('en', { sensitivity: 'base', numeric: true })`.

@@ -14,6 +14,7 @@ describes. See [0001](0001-record-architecture-decisions.md) for the process and
 | [0006](0006-fastify-and-zod-for-the-bff.md)             | Fastify with zod for the BFF; configuration validated at boot            | Accepted |
 | [0007](0007-upstream-resilience-policy.md)              | Validate upstream responses strictly and retry transient failures        | Accepted |
 | [0008](0008-in-memory-cache-with-stale-if-error.md)     | Cache upstream data in memory with request coalescing and stale-if-error | Accepted |
+| [0009](0009-http-api-conventions.md)                    | HTTP API conventions: errors, request IDs, caching, health and security  | Accepted |
 
 To add one, copy `template.md` to `NNNN-short-title.md` using the next number, fill it in, and
 add a row above.

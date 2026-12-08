@@ -104,7 +104,7 @@ Layered so the domain logic stays pure and testable:
 - Cross-cutting:
   - pino structured logs with a request ID (`x-request-id` is propagated to the upstream call).
   - `@fastify/helmet`, `@fastify/cors` restricted to the configured origin, and `@fastify/rate-limit`.
-  - A central error handler that returns RFC 7807 `application/problem+json`. Upstream failures with no cache map to 502; timeouts map to 504.
+  - A central error handler that returns RFC 9457 `application/problem+json` for **every** error, including framework errors and 404s. `about:blank` is used for generic statuses, and `/problems/*` types for validation (400), upstream failures (502) and timeouts (504) (ADR 0009).
   - `@fastify/swagger` + swagger-ui at `/docs`, generated from the zod schemas.
   - Graceful shutdown on SIGTERM.
 
@@ -187,7 +187,7 @@ Layered so the domain logic stays pure and testable:
   8. Owner names aren't displayed or returned (data minimisation).
   9. Upstream data is cached for a short TTL because it's static reference data.
   10. Mobile is ≤600px.
-- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Planned: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 TanStack Query.
+- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions. Planned: 0010 TanStack Query.
 - **CLAUDE.md**: commands and architecture for future Claude Code sessions (this completes the earlier `/init` request).
 
 ## Execution order (each step is one or more conventional commits)

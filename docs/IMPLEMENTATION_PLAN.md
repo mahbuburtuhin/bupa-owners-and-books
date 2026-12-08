@@ -377,60 +377,64 @@ All server checks should pass at 100% coverage.
 
 **Files:**
 
-- `src/app.ts`
-- `src/plugins/errorHandler.ts`
-- `src/routes/books.ts`, `src/routes/health.ts`
-- `test/app.test.ts`
+- `src/app.ts`, `src/plugins/errorHandler.ts`, `src/routes/books.ts`, `src/routes/health.ts`
+- `test/app.test.ts`, `test/plugins/errorHandler.test.ts`
+- `docs/adr/0009-http-api-conventions.md`
+
+**Dependencies:** `fastify`, `@fastify/{cors,etag,helmet,rate-limit,swagger,swagger-ui}` and `fastify-type-provider-zod`. No `pino-pretty` yet: the pretty development logs are configured in Step 8.
 
 **Details:**
 
-- `buildApp({ config, booksSource, logger? }): Promise<FastifyInstance>`, where `booksSource` is a `CachedBookOwnersSource` (it needs `hasData` for readiness). Taking the source as a parameter means tests can pass in a fake service.
+- `buildApp({ config, booksSource, logger? })`. `booksSource` is any `BookOwnersSource` with `hasData` (in production, a `CachedBookOwnersSource`). `logger` defaults to `{ level: config.LOG_LEVEL }`, and tests pass `false` or a capturing stream.
 - Fastify options:
-  - `requestIdHeader: 'x-request-id'`
-  - `genReqId` uses `crypto.randomUUID()`
-  - `trustProxy` comes from config
-  - logger: pino with `redact: ['req.headers.authorization', 'req.headers.cookie']`, using `pino-pretty` only in development
-- An `onSend` hook echoes `x-request-id` back in the response.
+  - `requestIdHeader: false`, with `genReqId` reusing an incoming `x-request-id` only if it matches `^[\w.:-]{1,128}$` (log safety), otherwise `randomUUID()`
+  - `trustProxy` from config
+  - **`frameworkErrors: handleFrameworkError`**. Errors raised before routing, such as a malformed URL, otherwise bypass `setErrorHandler` and leak `FST_ERR_*` codes as plain JSON.
+- An `onRequest` hook echoes `x-request-id`. `sendProblem` sets it as well, because framework errors happen before the hook runs.
 - Register in this order:
   1. zod `validatorCompiler` and `serializerCompiler`
   2. `@fastify/helmet`
-  3. `@fastify/cors`, only when `CORS_ORIGIN` is non-empty
-  4. `@fastify/rate-limit` (health routes opt out with `config: { rateLimit: false }`)
+  3. `@fastify/cors`, only when `CORS_ORIGIN` is non-empty (exact origins, `GET`/`HEAD`, exposing `x-request-id`)
+  4. `@fastify/rate-limit`
   5. `@fastify/etag`
-  6. `@fastify/swagger` with `transform: jsonSchemaTransform` and `transformObject: jsonSchemaTransformObject`, so the `.meta({id})` schemas become components
-  7. `@fastify/swagger-ui` at `/docs` with `staticCSP: true`, only when `ENABLE_DOCS` is on
+  6. `@fastify/swagger` (OpenAPI 3.1, `transform: jsonSchemaTransform`, `transformObject: jsonSchemaTransformObject`) and `@fastify/swagger-ui` at `/docs` with `staticCSP: true`, only when `ENABLE_DOCS` is on
+  7. `registerErrorHandling(app)`, which must come after rate-limit, because the not-found handler uses `app.rateLimit()`
   8. the routes
 - **`GET /api/v1/books?type=Hardcover`**
-  - The query schema is `{ type: BookTypeFilterSchema.optional() }`, and the 200 response schema is `BooksResponseSchema`.
-  - The handler calls `booksSource.fetchOwners({ log: req.log, requestId: req.id })`, then `groupBooksByOwnerCategory`, and returns `{ categories, filter: { type: type ?? null } }`.
-  - It sets `Cache-Control: public, max-age=30`. The etag plugin handles `If-None-Match` and returns 304.
-- **Health routes:**
+  - The query schema is `{ type: BookTypeFilterSchema.optional() }`. The responses are `200: BooksResponseSchema`, plus `problemResponse(...)` entries for 400, 429, 500, 502 and 504, declared as `application/problem+json` in OpenAPI.
+  - The handler calls `booksSource.fetchOwners({ log: request.log, requestId: request.id })`, then `groupBooksByOwnerCategory`, and returns `{ categories, filter: { type } }` with `Cache-Control: public, max-age=30`. The etag plugin handles `If-None-Match` and returns 304.
+- **Health routes** (`config: { rateLimit: false }`, `Cache-Control: no-store`):
   - `GET /health/live` always returns `200 { status: 'ok' }`.
-  - `GET /health/ready` returns `200 { status: 'ready' }` if the service has data or a fetch succeeds, and `503 { status: 'unavailable' }` otherwise.
-- **Error handler**, which always responds with `application/problem+json` and includes `requestId` and `instance: req.url`:
+  - `GET /health/ready` returns `200 { status: 'ready' }` if `hasData` is true or a fetch succeeds (which warms the cache), and `503 { status: 'unavailable' }` otherwise.
+- **Error handler.** Every response is `application/problem+json` with `Cache-Control: no-store`, and includes `instance` (the request URL) and `requestId`:
 
-| Error                                      | Status           | Problem type                                                                       |
-| ------------------------------------------ | ---------------- | ---------------------------------------------------------------------------------- |
-| `hasZodFastifySchemaValidationErrors(err)` | 400              | `validation-error` (put the zod messages in `detail`)                              |
-| `AppError`                                 | `err.statusCode` | `err.problemType`                                                                  |
-| Rate limit exceeded                        | 429              | `rate-limited`                                                                     |
-| Unknown route (`setNotFoundHandler`)       | 404              | `not-found`                                                                        |
-| Anything else                              | 500              | `internal-error`, with a **generic** message. Log the real error at `error` level. |
+| Error                                                                                        | Status           | `type`                                                                                                                                  |
+| -------------------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| A thrown **non-object** (for example a string)                                               | 500              | `about:blank`. Handle this **first**, because the checks below use `in`, which throws on primitives and would crash the handler         |
+| `hasZodFastifySchemaValidationErrors(err)`                                                   | 400              | `/problems/validation-error`, with `detail` from `formatValidationDetail`, e.g. `querystring/type: Invalid input: expected "Hardcover"` |
+| `AppError`                                                                                   | `err.statusCode` | `/problems/<err.problemType>`, with the title only and no internal message                                                              |
+| Another error with a numeric 4xx `statusCode` (rate limit, framework)                        | that status      | `about:blank`, with the title from `STATUS_CODES` (or `Error` for a non-standard status)                                                |
+| Unknown route (`setNotFoundHandler` with an `app.rateLimit()` preHandler)                    | 404              | `about:blank`                                                                                                                           |
+| Anything else, including a response-serialization failure or an unknown error claiming a 5xx | 500              | `about:blank`, with a generic title. The real error is logged at `error` level                                                          |
 
-Use the type URI `https://bupa-owners-and-books/problems/<slug>`, and document it.
+**Verify:**
 
-**Verify:** `app.inject()` tests covering:
+- `npm run test:coverage -w @bupa/server` passes: 164 tests at 100% on every metric. The `app.inject()` tests cover:
+  - the golden data, including `type=hardcover` in any case
+  - a 400 for `Paperback`, `Ebook`, `foo` and an empty value, without calling the upstream
+  - 502 and 504 problems that don't leak internals
+  - a generic 500 that doesn't leak the thrown message, but logs it
+  - a contract-breaking response returning 500
+  - non-Error throws and fake statuses
+  - request ID reuse, generation and rejection (too long, spaces, a newline, a repeated header)
+  - a 404, an unsupported method, and a malformed URL returning a 400 problem
+  - readiness: cached, warming, and unavailable
+  - helmet headers and CORS (off, allowed, denied)
+  - a 429 with `Retry-After`, including for unknown routes, with health never limited
+  - the OpenAPI components and parameters, Swagger UI, and disabling the docs
+- **Live check:** a throwaway test wires the real client, cache and app against the live upstream and is deleted afterwards. `/health/ready` should return 200, `/api/v1/books` should be served from the cache in milliseconds with the golden lists, and the Swagger UI page should contain no inline `<script>` (it's CSP-compatible).
 
-- a 200 response with the golden data
-- `?type=hardcover` (lowercase) returning the hardcover data with `filter.type` set to `Hardcover`
-- `?type=foo` **and `?type=Paperback`** returning a 400 problem+json, because Hardcover is the only filter
-- 502 and 504 mapping
-- a 404 problem
-- `x-request-id` echoed back when provided and generated when not
-- a 304 when `If-None-Match` is sent
-- the readiness check returning 200 and 503
-- `/docs/json` containing the `BooksResponse` component
-- helmet headers present, and the 429 response after exceeding a small test limit
+**ADR:** `docs/adr/0009-http-api-conventions.md`. Covers Problem Details for every error (`about:blank` versus `/problems/*` types), request-ID validation and propagation, caching headers, liveness versus readiness (and why readiness stops depending on the upstream once data is cached), helmet, CORS, rate limiting and the OpenAPI docs.
 
 **Commit:** `feat(server): expose books API with errors, health, security and docs`
 
@@ -552,7 +556,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 
 **Verify:** run it manually against the live API through the dev proxy and click through every state. To see the error state, stop the server and click **Get Books**.
 
-**ADR:** `docs/adr/0009-tanstack-query-for-server-state.md`. Covers TanStack Query versus plain `useEffect` and `fetch` (caching, retry, cancellation, race conditions), and parsing responses with the shared schema.
+**ADR:** `docs/adr/0010-tanstack-query-for-server-state.md`. Covers TanStack Query versus plain `useEffect` and `fetch` (caching, retry, cancellation, race conditions), and parsing responses with the shared schema.
 
 **Commit:** `feat(web): fetch books via BFF with loading, error and empty states`
 

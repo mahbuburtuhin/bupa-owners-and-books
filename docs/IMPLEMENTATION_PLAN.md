@@ -611,21 +611,29 @@ All server checks should pass at 100% coverage.
 
 ## Step 11 — Accessibility and keyboard tests
 
-**Goal:** automated accessibility checks and keyboard-only use. The behaviour tests moved into Step 10, so this step is about the parts behaviour tests can't see.
+**Goal:** automated accessibility checks and keyboard-only use. The behaviour tests moved into Step 10, so this step covers what they can't see.
 
-**Files:** `src/a11y.test.tsx` (and helpers in `src/test/`), plus any fixes the checks find
+**Files:** `src/a11y.test.tsx`, `src/test/axe.ts`, and fixes in `BooksResults.tsx` and `BooksResults.module.css`, plus assumption A23
 
-**Dependencies:** dev `vitest-axe` (or `axe-core` with a small matcher)
+**Dependencies:** dev `axe-core` only. `vitest-axe` 0.1.0 hasn't changed since January 2025 and is pre-1.0, and `jest-axe` pulls in Jest packages. Instead, a ~10-line `axeViolations()` helper runs `axe.run(document.body)` and returns readable `id: help → targets` strings, and the tests expect `[]`.
 
-**Required tests:**
+**Details:**
 
-1. An `axe` scan finds no violations in the idle, loading, success, empty-category, error and refresh-failed states.
-2. Keyboard use: `Tab` reaches "Get Books" and then "Hardcover only", `Enter` and `Space` activate them, and focus stays on the button that was pressed (it isn't lost when the content changes).
-3. After an error, **Try again** is reachable by keyboard, and using it moves on to the results.
-4. Landmarks: exactly one `banner`, one `main` and one `h1`. Heading levels don't skip.
-5. Live regions: the summary is `role="status"` (polite) and errors are `role="alert"`, with no duplicate announcements.
+- jsdom does no layout, so the helper disables `color-contrast`. Contrast is checked in a real browser in Step 12.
+- **Bug found and fixed.** When "Try again" succeeds, the focused button disappears and focus falls back to `<body>`.
+  - The fix: the results container becomes `role="group" aria-label="Books" tabIndex={-1}`, and is focused when the retry succeeds.
+  - The effect depends on `query.isSuccess`. "Try again" only exists in an error state, so success always flips it, even if the data is identical. I tried keying on `data` or `dataUpdatedAt` first, and they aren't needed.
+- **Required tests:**
+  1. `axe` finds no violations in the idle, loading (`delay('infinite')`), all, hardcover, empty-category, load-failed and refresh-failed states.
+  2. Structure: one `banner`, one `main`, heading levels `[1, 2, 2]`.
+  3. Live regions: success has exactly one `role="status"` and no alert. A failed first load has one `role="alert"` and no status.
+  4. Keyboard: `Tab` reaches "Get Books" and then "Hardcover only", `Enter` and `Space` activate them, and focus stays on the pressed button.
+  5. **Try again** is reachable with `Shift+Tab`, and afterwards focus lands on the results, both after a failed load and after a failed refresh.
 
-**Verify:** `npm run test:coverage -w @bupa/web` still passes at 100%.
+**Verify:**
+
+- `npm run test:coverage -w @bupa/web`: 66 tests at 100%.
+- Prove the focus fix is needed: temporarily remove `resultsRef.current?.focus()`, and both focus tests should fail.
 
 **Commit:** `test(web): add accessibility and keyboard tests`
 
@@ -654,6 +662,7 @@ All server checks should pass at 100% coverage.
   - **layout**: on desktop both category sections share the same `boundingBox().y`; on mobile the second section is below the first
   - the error state (via `page.route` returning a 502)
   - a keyboard-only flow
+  - **axe in a real browser** with `@axe-core/playwright`, **including `color-contrast`** (which jsdom can't measure), on both projects and in each state
 - A `@live` tagged smoke test hits the real Bupa API and is excluded by default with `grepInvert: /@live/`.
 - The `e2e` script runs `playwright test`.
 

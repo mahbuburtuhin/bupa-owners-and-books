@@ -791,35 +791,39 @@ All server checks should pass at 100% coverage.
 
 ## Step 15 — Documentation
 
-**Goal:** documentation that makes your reasoning visible to the reviewers.
+**Goal:** documentation that makes the reasoning visible to the reviewers.
 
 **Files:**
 
-- `README.md`
-- `docs/ASSUMPTIONS.md`
-- `docs/adr/README.md` (review only: the ADRs themselves are written in the steps that make each decision)
-- `docs/screenshots/{desktop,mobile}.png`
-- `CLAUDE.md`
+- `README.md`, `CLAUDE.md`
+- `docs/screenshots/{desktop,mobile}-{all,hardcover}.png`
+- `docs/ASSUMPTIONS.md`: reference fixes only
 
 **Details:**
 
-- **README** sections:
-  - overview and screenshots
-  - quick start: `nvm use && npm ci && npm run dev`, and `docker compose up --build`
-  - a scripts table
-  - architecture: a Mermaid diagram of Browser → nginx/Vite proxy → BFF → cache → Bupa API
-  - the API contract, with a link to `/docs`
-  - configuration, listing the environment variables
-  - testing strategy, and CI
-  - accessibility notes
-  - a "What I'd do next" section: auth, a shared Redis cache, CDN, OpenTelemetry traces and metrics, feature flags, i18n, visual regression tests, contract tests against the upstream
-- **ASSUMPTIONS.md**: review only. Each assumption is added in the step that implements it, starting in Step 4. Check that every entry still points at real code and tests, and link the file from the README.
-- **ADRs**: no new ones in this step. Check that the index in `docs/adr/README.md` is complete and link it from the README.
-- **CLAUDE.md**: the commands (including running a single test with `npx vitest run -w @bupa/server test/domain/books.test.ts -t "golden"`), the architecture summary, and the conventions.
+- **README:**
+  - a requirements table (each line of the brief mapped to its implementation and the test that verifies it), with screenshots
+  - a call-out about the unreliable upstream
+  - the quick start for Docker and for development (Node 26 with nvm), a scripts table, and single-test commands
+  - a Mermaid architecture diagram and the repository layout
+  - the API, including its error types, and the configuration table
+  - the testing pyramid with real counts and coverage
+  - quality, security and accessibility notes
+  - a documentation index, and "What I'd do next"
+- **Screenshots** come from the Docker stack with live data, at 2× scale, through a throwaway Playwright script.
+  - Headless Linux only has the wide DejaVu Sans font, so the font is set to Ubuntu Sans to approximate the macOS and Windows UI fonts, and **the caption says so**.
+  - The strict CSP blocks the injected style, which is good evidence that it works, so the screenshots use a `bypassCSP` browser context. The app isn't changed.
+- **ASSUMPTIONS review:** a script checks that every quoted test name in the "Enforced in" column exists. It found 3 broken references: two were parameterised `it.each` names, and one was shortened with an ellipsis. They were fixed to point at real names.
+- **ADRs:** the index lists 0001 to 0015.
+- **CLAUDE.md:** commands, the big-picture architecture, the conventions, and the version-specific pitfalls we hit.
 
-**Verify:** a fresh clone followed by the README quick start works without any extra steps.
+**Verify:**
 
-**Commit:** `docs(readme): add README, assumptions and screenshots`
+- The README's single-test commands run as written.
+- `npm run format:check` passes.
+- **Fresh clone:** `git clone <repo> && npm ci && npm run dev`, then `curl localhost:5173/api/v1/books` returns the books through the Vite proxy. `docker compose up --build` works from the clone too.
+
+**Commit:** `docs(readme): add README, CLAUDE.md and screenshots`
 
 ---
 

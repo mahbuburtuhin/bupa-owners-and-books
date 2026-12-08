@@ -1,0 +1,22 @@
+/* A card on mobile; a plain column on desktop (see the responsive tokens). */
+.category {
+  width: var(--category-width);
+  padding: var(--category-padding);
+  border: var(--category-border);
+  border-radius: var(--radius);
+  box-shadow: var(--category-shadow);
+  background: var(--color-surface);
+}
+
+.heading {
+  margin: 0;
+  padding: var(--space-3) var(--space-2);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  font-size: var(--category-heading-size);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  /* Even line lengths when the heading wraps, whatever the font. */
+  text-wrap: balance;
+}

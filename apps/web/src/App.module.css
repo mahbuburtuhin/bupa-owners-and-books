@@ -1,0 +1,22 @@
+.main {
+  padding: var(--space-5) var(--space-3);
+}
+
+.content {
+  width: var(--content-width);
+  margin-inline: auto;
+}
+
+.categories {
+  display: flex;
+  flex-direction: var(--categories-direction);
+  align-items: var(--categories-align);
+  justify-content: center;
+  gap: var(--categories-gap);
+}
+
+.rule {
+  margin: var(--space-5) 0 var(--space-3);
+  border: 0;
+  border-top: 1px solid var(--color-rule);
+}

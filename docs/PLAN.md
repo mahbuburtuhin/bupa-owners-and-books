@@ -122,7 +122,7 @@ Layered so the domain logic stays pure and testable:
   - `Actions` (the link-styled button plus the primary button)
   - `StatusMessage` for the initial prompt, a loading skeleton, an error with a Retry button, and a "No books found" message for empty categories
   - `ErrorBoundary`
-- Styling: CSS Modules plus a `tokens.css` file (`--color-brand: #0079c8`, spacing, radius, shadow). The layout is mobile-first, with a `@media (min-width: 601px)` desktop layout so ≤600px counts as mobile. "Hardcover only" is a `<button>` styled as a link, since it performs an action rather than navigating.
+- Styling: CSS Modules plus a `tokens.css` file (`--color-brand: #0079c8`, spacing, radius, shadow). The layout is mobile-first. A single `@media (width > 600px)` in `tokens.css` switches responsive tokens for desktop, so 600px or less counts as mobile (ADR 0011). "Hardcover only" is a `<button>` styled as a link, since it performs an action rather than navigating.
 - Accessibility:
   - semantic `<header>`/`<main>`/`<section aria-labelledby>`/`<ul>`
   - an `aria-live="polite"` results region
@@ -187,7 +187,7 @@ Layered so the domain logic stays pure and testable:
   8. Owner names aren't displayed or returned (data minimisation).
   9. Upstream data is cached for a short TTL because it's static reference data.
   10. Mobile is ≤600px.
-- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26. Planned: 0011 TanStack Query.
+- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26, 0011 CSS Modules and design tokens. Planned: 0012 TanStack Query.
 - **CLAUDE.md**: commands and architecture for future Claude Code sessions (this completes the earlier `/init` request).
 
 ## Execution order (each step is one or more conventional commits)

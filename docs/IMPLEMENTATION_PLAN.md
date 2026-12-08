@@ -493,47 +493,54 @@ All server checks should pass at 100% coverage.
 
 ## Step 9 — Web app scaffold and static UI
 
-**Goal:** the React app with a layout that matches both screenshots, using hard-coded data at this stage.
+**Goal:** the React app with a layout that matches both screenshots, using hard-coded preview data at this stage.
 
 **Files:**
 
-- `apps/web/{package.json,tsconfig.json,vite.config.ts,index.html}`
-- `src/main.tsx`, `src/App.tsx`
+- `apps/web/{package.json,tsconfig.json,vite.config.ts,index.html}`, `public/favicon.svg`
+- `src/main.tsx`, `src/App.tsx`, `src/App.module.css`
 - `src/styles/{tokens.css,global.css}`
-- `src/components/{AppHeader,BookCategory,BookList,Actions}/*.tsx` and `*.module.css`
+- `src/components/{AppHeader,BookCategory,BookList,Actions}/*.{tsx,module.css,test.tsx}`, `src/App.test.tsx`, `src/test/setup.ts`
+- `docs/adr/0011-css-modules-with-design-tokens.md`, and assumptions A14 to A17
+
+**Dependencies** (added in the step that uses them):
+
+- runtime: `react` and `react-dom`
+- dev: `@bupa/shared`, `vite`, `@vitejs/plugin-react`, `@types/react`, `@types/react-dom`, `vitest`, `@vitest/coverage-v8`, `jsdom`, and `@testing-library/{react,dom,jest-dom}`
+- Step 10 adds TanStack Query and `zod`. Step 11 adds `msw`, `@testing-library/user-event` and axe.
+- Check `package.json` after installing: the npm pitfall dropped `react` and `react-dom` here as well.
 
 **Details:**
 
-- Dependencies:
-  - runtime: `react`, `react-dom`, `@tanstack/react-query`, `zod`, `@bupa/shared`
-  - dev: `vite`, `@vitejs/plugin-react`, `@types/react`, `@types/react-dom`, `vitest`, `@vitest/coverage-v8`, `jsdom`, `@testing-library/{react,user-event,jest-dom}`, `msw`, `vitest-axe` (or `jest-axe`)
 - `vite.config.ts`:
-  - `server.proxy` and `preview.proxy` both send `/api` to `http://localhost:3000`
-  - the Vitest `test` block uses `environment: 'jsdom'` and a `setupFiles` entry
+  - `server.proxy` and `preview.proxy` both send `/api` to `API_PROXY_TARGET`, which defaults to `http://localhost:3000`
+  - strict ports 5173 and 4173, and build source maps
+  - the Vitest block: `jsdom`, a setup file, and coverage thresholds of 90/90/85/90
 - `tokens.css`:
-  ```css
-  :root {
-    --color-brand: #0079c8;
-    --color-on-brand: #fff;
-    --color-text: #111;
-    --color-rule: #ccc;
-    --radius: 6px;
-    --shadow-card: 4px 4px 0 #555;
-    --space-1: 4px; /* ... */
-    --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  }
-  ```
-- **Mobile first**:
-  - Base styles cover **≤600px**: categories stacked in bordered cards with the offset shadow, then a rule, a full-width "Get Books" button, and "Hardcover only" centred below it.
-  - `@media (min-width: 601px)` switches to two columns side by side, centred, with no cards. The actions row is right-aligned, with "Hardcover only" to the left of the button.
-  - Put the breakpoint (`600px`) in one documented place in the CSS.
+  - design tokens: brand `#0079c8`, `--color-brand-strong` `#005c99` for hover, the text, rule and focus colours, the system font stack, a spacing scale and the radius
+  - responsive tokens (mobile values), with **the only media query in the app**: `@media (width > 600px)` switches them for desktop ([ADR 0011](./adr/0011-css-modules-with-design-tokens.md))
+  - Components contain no breakpoints. They only use tokens.
+- Mobile (600px or less):
+  - stacked cards with a 2px border, the radius and a `5px 5px 0` shadow
+  - a full-width rule, then a centred "Get Books" button (`min(100%, 12rem)`), with "Hardcover only" below it
+- Desktop:
+  - two 13rem columns side by side, centred, with no card styling
+  - a rule across the content width
+  - the actions row right-aligned, with "Hardcover only" to the left of the button (`row-reverse`)
 - Semantics:
-  - `<header>` contains the `<h1>Owners and Books</h1>`.
-  - `<main>` contains one `<section aria-labelledby>` per category, each with an `<h2>` and a `<ul>`.
-  - "Hardcover only" is a `<button>` **styled as a link**, because it performs an action.
-- Heading copy: `${filter === 'hardcover' ? 'Hardcover ' : ''}Books owned by ${label}`.
+  - `<header>` holds the `<h1>`. `<main>` holds one `<section aria-labelledby={useId()}>` per category, with an `<h2>` and a `<ul role="list">`.
+  - The explicit role keeps list semantics in Safari and VoiceOver despite `list-style: none`. It needs a commented `eslint-disable` for `jsx-a11y-x/no-redundant-roles`, which is verified as necessary.
+  - Both actions are `<button type="button">`.
+- `categoryHeading(label, hardcoverOnly)` returns `Books owned by ${label}`, prefixed with `Hardcover ` when filtered.
+- `App.tsx` renders `PREVIEW_CATEGORIES` with no-op handlers. Step 10 replaces both.
 
-**Verify:** `npm run dev -w @bupa/web` (with the server running). Compare against the screenshots at 1280px and 390px wide. White text on #0079c8 has a contrast ratio of about 4.6:1, which passes AA.
+**Verify:**
+
+- `npm run test:coverage -w @bupa/web`: 14 tests at 100%. The coverage threshold really fails the command (exit 1) when it isn't met.
+- `npm run validate` passes end to end for the first time, including both builds. The web bundle is about 221 kB (69 kB gzipped), and the CSS about 3.4 kB.
+- Screenshots with Playwright's Chromium (`npx playwright@1.65.2 screenshot --viewport-size=W,H <url> out.png`) at 1280 and 443 should match the reference. At **600px** you should get the mobile layout and at **601px** the desktop layout.
+- On this WSL machine, Chromium needs `libnss3`, `libnspr4` and `libasound2`. They're already extracted into `~/.cache/ms-playwright/locallibs`, so prefix commands with `LD_LIBRARY_PATH=~/.cache/ms-playwright/locallibs/root/usr/lib/x86_64-linux-gnu` (or run `sudo npx playwright install-deps chromium`).
+- The headless Linux font, DejaVu Sans, is wide, so headings wrap onto 3 lines. With a typical-width font (tested with Ubuntu Sans) they wrap onto 2 lines, as in the reference (A17).
 
 **Commit:** `feat(web): scaffold React app with responsive layout matching designs`
 
@@ -574,7 +581,7 @@ All server checks should pass at 100% coverage.
 
 **Verify:** run it manually against the live API through the dev proxy and click through every state. To see the error state, stop the server and click **Get Books**.
 
-**ADR:** `docs/adr/0011-tanstack-query-for-server-state.md`. Covers TanStack Query versus plain `useEffect` and `fetch` (caching, retry, cancellation, race conditions), and parsing responses with the shared schema.
+**ADR:** `docs/adr/0012-tanstack-query-for-server-state.md`. Covers TanStack Query versus plain `useEffect` and `fetch` (caching, retry, cancellation, race conditions), and parsing responses with the shared schema.
 
 **Commit:** `feat(web): fetch books via BFF with loading, error and empty states`
 

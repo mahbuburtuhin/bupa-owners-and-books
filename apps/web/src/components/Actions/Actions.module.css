@@ -1,0 +1,40 @@
+.actions {
+  display: flex;
+  flex-direction: var(--actions-direction);
+  justify-content: var(--actions-justify);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.primary {
+  width: var(--button-width);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary:hover {
+  background: var(--color-brand-strong);
+}
+
+/* An action, so it is a <button>, styled as the link in the designs. */
+.link {
+  padding: var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--color-brand);
+  font-size: var(--link-font-size);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--color-brand-strong);
+}

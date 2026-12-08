@@ -1,0 +1,68 @@
+/*
+ * Design tokens. The brand blue comes from the brief; the rest is measured from the
+ * reference screenshots.
+ *
+ * Breakpoint: the brief defines mobile as 600px wide or less. This file is the ONLY place the
+ * breakpoint appears: the media query at the bottom switches the responsive tokens, and the
+ * components just consume them. Layout is mobile-first.
+ */
+:root {
+  /* Colour. White on brand is 4.6:1 and brand on white is 4.6:1 (WCAG AA for normal text). */
+  --color-brand: #0079c8;
+  --color-brand-strong: #005c99; /* hover; white on it is 7.0:1 */
+  --color-on-brand: #fff;
+  --color-text: #1a1a1a;
+  --color-surface: #fff;
+  --color-rule: #b3b3b3;
+  --color-focus: #1a1a1a;
+
+  /* Type */
+  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Space and shape */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 2rem;
+  --radius: 0.375rem;
+
+  /* Responsive tokens: mobile values (600px and below) */
+  --header-font-size: 1.75rem;
+  --content-width: min(100%, 30rem);
+  --categories-direction: column;
+  --categories-align: center;
+  --categories-gap: var(--space-5);
+  --category-width: min(100%, 17rem);
+  --category-heading-size: 2rem;
+  --category-list-size: 1rem;
+  --category-border: 2px solid var(--color-text);
+  --category-shadow: 5px 5px 0 #4d4d4d;
+  --category-padding: var(--space-3);
+  --actions-direction: column;
+  --actions-justify: center;
+  --button-width: min(100%, 12rem);
+  --link-font-size: 1rem;
+}
+
+/* Desktop: wider than 600px. */
+@media (width > 600px) {
+  :root {
+    --content-width: fit-content;
+    --categories-direction: row;
+    --categories-align: flex-start;
+    --categories-gap: var(--space-6);
+    --category-width: 13rem;
+    --category-heading-size: 1.625rem;
+    --category-list-size: 0.875rem;
+    --category-border: none;
+    --category-shadow: none;
+    --category-padding: 0;
+    /* "Get Books" comes first in the DOM; row-reverse puts it on the right. */
+    --actions-direction: row-reverse;
+    --actions-justify: flex-start;
+    --button-width: auto;
+    --link-font-size: 0.875rem;
+  }
+}

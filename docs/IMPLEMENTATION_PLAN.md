@@ -1,0 +1,618 @@
+# Implementation Plan — Step by Step
+
+This file breaks [PLAN.md](./PLAN.md) into **16 small steps**. Each step produces one commit. Every step lists:
+
+- **Goal**: what the step delivers
+- **Files**: what to create or change
+- **Details**: the decisions and snippets that matter, i.e. the parts that are easy to get wrong
+- **Verify**: what must pass before you commit
+- **Commit**: a ready-to-use [Conventional Commits](https://www.conventionalcommits.org/) message
+
+**Definition of done for every step:** `npm run lint`, `npm run typecheck` and `npm test` pass (once they exist), and the commit contains only that step's changes.
+
+---
+
+## Step 0 — Prerequisites and pinned versions (no commit)
+
+Tools: Node **22.12+** (Vite 8 needs `^20.19 || >=22.12`), npm 10, git, Docker + Compose.
+
+Versions I checked against the npm registry on 2026-12-08, with the compatibility notes that matter:
+
+| Package | Version | Note |
+|---|---|---|
+| typescript | **~5.9.3** | Don't use TS 7. `typescript-eslint` peer-requires `<6.1`. |
+| eslint | **^9** (9.39.5) | **Must stay on 9.** `eslint-plugin-react` (`^9.7`) and `eslint-plugin-jsx-a11y` (`^9`) don't support ESLint 10. |
+| fastify | ^5.12 | |
+| zod | ^4.6 | |
+| fastify-type-provider-zod | ^7 | Peers: `zod >=4.1.5`, `@fastify/swagger >=9.5.1`, `fastify ^5.5` |
+| @fastify/swagger | ^9.9 | |
+| @fastify/swagger-ui | **^6.1.5** | Older versions pull a vulnerable `@fastify/static` (GHSA-8pvw-jcv7-9cmj). 6.1.5 resolves to `@fastify/static` 10.1.12, which is patched. |
+| @fastify/cors / etag / helmet / rate-limit | ^11.4 / ^6.2 / ^13.2 / **^11.3** | rate-limit is on major 11 |
+| react / react-dom | ^19.3 | |
+| vite | ^8.4 | |
+| @vitejs/plugin-react | ^6.3 | |
+| vitest + @vitest/coverage-v8 | ^5.1 (keep both on the same version) | |
+| @tanstack/react-query | ^5.108 | |
+| msw | ^3 | |
+| @playwright/test | ^1.65 | |
+| tsx / tsup | ^4.23 / **^9.0** | tsup is on major 9. If its config options differ from Step 8, check its changelog. |
+
+**Environment check (2026-12-08):**
+
+| Tool | Status |
+|---|---|
+| Node | v22.12.0. This is exactly Vite 8's minimum, so it's OK. A newer 22.x LTS is optional. |
+| npm | 10.9.0 |
+| git | 2.53.0 |
+| Docker / Compose | 29.9.3 / v5.7.0, daemon running |
+| gh CLI | 2.102.0 (for creating the GitHub repo) |
+| nvm | **not installed**. `.nvmrc` is still useful for CI and other developers, but locally you'd skip `nvm use`. |
+| git identity | **not set**. Run this before the first commit: `git config --global user.name "…"` and `git config --global user.email "…"` |
+
+Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` returns `[{ name, age, books: [{ name, type }] }]`. There's no CORS and no response schema. The types seen are `Hardcover`, `Paperback` and `Ebook`.
+
+---
+
+## Step 1 — Repository scaffold and tooling
+
+**Goal:** an empty monorepo that lints, formats and enforces quality on commit.
+
+**Files:**
+- `package.json` with npm workspaces: `packages/*`, `apps/*`, `e2e`
+- `tsconfig.base.json`
+- `eslint.config.js`
+- `.prettierrc.json`, `.prettierignore`
+- `.editorconfig`, `.gitignore`, `.nvmrc` (containing `22.12.0`)
+- `.husky/pre-commit`
+- `.vscode/extensions.json`
+
+**Details:**
+- Root `package.json` settings: `"private": true`, `"type": "module"` and `"engines": { "node": ">=22.12.0" }`. The scripts:
+  ```json
+  "dev": "concurrently -k -n server,web \"npm:dev -w @bupa/server\" \"npm:dev -w @bupa/web\"",
+  "build": "npm run build -w @bupa/server -w @bupa/web",
+  "lint": "eslint .",
+  "format": "prettier . --write",
+  "format:check": "prettier . --check",
+  "typecheck": "npm run typecheck --workspaces --if-present",
+  "test": "npm run test --workspaces --if-present",
+  "test:coverage": "npm run test:coverage --workspaces --if-present",
+  "test:e2e": "npm run e2e -w @bupa/e2e",
+  "validate": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build",
+  "prepare": "husky || true"
+  ```
+  Name the e2e workspace's script **`e2e`**, not `test`, so that the root `npm test` doesn't start Playwright.
+- `tsconfig.base.json` settings: `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `verbatimModuleSyntax`, `isolatedModules`, `moduleResolution: "Bundler"`, `target: "ES2023"`, `noEmit: true` and `skipLibCheck`.
+- ESLint flat config: `@eslint/js` recommended, then `typescript-eslint` recommended, then a **single** block for `apps/web/**/*.{ts,tsx}` that registers the `react`, `react-hooks` and `jsx-a11y` plugins and **merges their rule sets**. Spreading several flat configs into one object makes the later `rules` overwrite the earlier ones. Add `eslint-config-prettier` last. Useful rules: `consistent-type-imports`, `eqeqeq`, and `no-console` (off in config, script and e2e files).
+- lint-staged runs `eslint --fix` and `prettier --write` on staged files.
+- Install the dev dependencies at the root with `npm i -D ...`. Don't use `-w .`, because it fails with "No workspaces found".
+  ```
+  eslint@^9 @eslint/js@^9 typescript-eslint eslint-plugin-react eslint-plugin-react-hooks
+  eslint-plugin-jsx-a11y eslint-config-prettier globals prettier husky lint-staged
+  concurrently typescript@~5.9.3
+  ```
+
+**Verify:** `npm run lint` and `npm run format:check` pass. A commit triggers the husky hook.
+
+**Commit:** `chore: scaffold npm workspaces monorepo with TypeScript, ESLint, Prettier and Husky`
+
+---
+
+## Step 2 — Shared API contract (`packages/shared`)
+
+**Goal:** a single source of truth for the BFF response, used by both the server (validation and OpenAPI) and the client (parsing the response at runtime).
+
+**Files:** `packages/shared/{package.json,tsconfig.json,src/index.ts}`
+
+**Details:**
+- `package.json` points `"exports": { ".": "./src/index.ts" }` at TypeScript source, so nothing needs building. Vite and Vitest consume the source directly, and the server bundles it with tsup (Step 8).
+- Exports:
+  - `BOOK_TYPES = ['Hardcover','Paperback','Ebook'] as const`
+  - `ADULT_MIN_AGE = 18`
+  - `CATEGORY_KEYS = ['adults','children'] as const`
+  - `CATEGORY_LABELS` (`adults` → `Adults`, `children` → `Children`)
+  - `BookTypeSchema`: trims the value, matches it case-insensitively against `BOOK_TYPES` and returns the canonical value, so `hardcover` becomes `Hardcover`. Anything else is a validation error.
+  - `BookSchema = { name: string, types: string[] }`. Titles are de-duplicated per category, and `types` lists every format seen for that title, sorted. For example, Hamlet can be both Hardcover and Paperback.
+  - `BookCategorySchema = { key, label, books: Book[] }`
+  - `BooksResponseSchema = { categories: BookCategory[], filter: { type: BookType | null } }`, with `.meta({ id: 'BooksResponse' })` so it becomes a named OpenAPI component
+  - `ProblemDetailsSchema` (RFC 7807): `{ type, title, status, detail?, instance?, requestId? }`
+- Each schema also exports its type via `z.infer`.
+
+**Verify:** `npm run typecheck -w @bupa/shared`
+
+**Commit:** `feat(shared): add zod API contract for books response and problem details`
+
+---
+
+## Step 3 — Server package and configuration
+
+**Goal:** the `apps/server` workspace, with typed configuration that fails fast at boot.
+
+**Files:**
+- `apps/server/{package.json,tsconfig.json,vitest.config.ts,.env.example}`
+- `src/config.ts`
+- `test/config.test.ts`
+
+**Details:**
+- Dependencies:
+  - runtime: `fastify`, `@fastify/{cors,etag,helmet,rate-limit,swagger,swagger-ui}`, `fastify-type-provider-zod`, `zod`
+  - dev: `@bupa/shared`, `tsx`, `tsup`, `vitest`, `@vitest/coverage-v8`, `@types/node@^22`, `pino-pretty`
+
+  Put `@bupa/shared` in **devDependencies**. It gets bundled into the build, so the runtime image doesn't need it.
+- Scripts:
+  - `dev`: `tsx watch --env-file-if-exists=.env src/server.ts`
+  - `build`: `tsup`
+  - `start`: `node --enable-source-maps dist/server.js`
+  - `typecheck`, `test`, `test:coverage`
+- `loadConfig(env = process.env)` treats empty strings as unset, parses with zod, and on failure throws a `ConfigError` that lists every invalid variable.
+
+| Variable | Default | Rule |
+|---|---|---|
+| `NODE_ENV` | `development` | `development`, `test` or `production` |
+| `HOST` / `PORT` | `0.0.0.0` / `3000` | port between 1 and 65535 |
+| `LOG_LEVEL` | `info` | one of the pino levels |
+| `UPSTREAM_BASE_URL` | `https://digitalcodingtest.bupa.com.au` | URL |
+| `UPSTREAM_TIMEOUT_MS` | `5000` | > 0 |
+| `UPSTREAM_RETRIES` | `2` | 0 to 5 |
+| `CACHE_TTL_MS` | `60000` | ≥ 0 |
+| `CACHE_MAX_STALE_MS` | `3600000` | ≥ 0 (the stale-if-error window) |
+| `CORS_ORIGIN` | empty | comma-separated list of URLs; empty disables CORS |
+| `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS` | `100` / `60000` | > 0 |
+| `TRUST_PROXY` | `false` | boolean string |
+| `ENABLE_DOCS` | `true` | boolean string |
+
+- Vitest coverage thresholds: lines, functions and statements at 90%, branches at 85%. Exclude `src/server.ts`.
+
+**Verify:** the tests cover the defaults, number coercion, CORS list parsing, an invalid URL and port causing a `ConfigError` that names both variables, and empty strings falling back to defaults.
+
+**Commit:** `feat(server): add validated environment configuration`
+
+---
+
+## Step 4 — Domain logic, test-first
+
+**Goal:** the core business rule as pure, fully tested functions. Write the tests first.
+
+**Files:** `apps/server/src/domain/books.ts`, `apps/server/test/domain/books.test.ts`, `apps/server/test/fixtures/bookOwners.ts` (a copy of the live upstream payload)
+
+**Details:**
+```ts
+export interface OwnedBook { name: string; type: string }
+export interface BookOwner { name: string; age: number; books: OwnedBook[] }
+
+categoriseOwner(age: number): CategoryKey
+// age >= 18 -> 'adults', otherwise 'children'; throws RangeError for a negative or non-integer age
+
+compareTitles(a, b): number
+// Intl.Collator('en', { sensitivity: 'base', numeric: true }), with a code-point tie-break
+
+groupBooksByOwnerCategory(owners, { type?: BookType | null }): BookCategory[]
+```
+- Filter by type case-insensitively.
+- De-duplicate on the title after `trim().toLocaleLowerCase('en')`. Keep the first spelling seen and collect every type into a `Set`.
+- Sort with `compareTitles`. Leading articles count, so "The Hobbit" sorts under **T**, which matches the screenshot.
+- Always return both categories in the order `adults`, `children`, even when one is empty.
+- Use a `Record<CategoryKey, Map<...>>` for the buckets rather than a `Map`, which avoids needing non-null assertions.
+
+**Required test cases:**
+- Ages: 17 is a child, 18 is an adult, 0 is a child, and -1 or 17.5 throws.
+- Golden fixture, all books. Adults: `Great Expectations, Gulliver's Travels, Hamlet, Jane Eyre, React: The Ultimate Guide, Wuthering Heights`. Children: `Great Expectations, Hamlet, Little Red Riding Hood, The Hobbit`.
+- Golden fixture, hardcover only. Adults: `Great Expectations, Gulliver's Travels, Hamlet, React: The Ultimate Guide`. Children: `Great Expectations, Little Red Riding Hood`.
+- Duplicate titles across owners and casings merge into one entry with combined `types`.
+- Case-insensitive sorting (`apple`, `Banana`, `cherry`) and natural number order (`Book 2` before `Book 10`).
+- Empty input returns two empty categories, and an owner with no books contributes nothing.
+- The type filter matches regardless of the casing of the stored type.
+
+**Verify:** `npm test -w @bupa/server` passes with 100% coverage of `domain/`.
+
+**Commit:** `feat(server): group, de-duplicate and sort books by owner age category`
+
+---
+
+## Step 5 — Upstream client: parsing, timeout and retry
+
+**Goal:** a resilient, defensive client for the Bupa API.
+
+**Files:**
+- `src/errors.ts`
+- `src/lib/retry.ts`
+- `src/upstream/parseBookOwners.ts`
+- `src/upstream/bookOwnersClient.ts`
+- tests for each of the above
+
+**Details:**
+- `errors.ts` defines an abstract `AppError` with `statusCode`, `problemType` and `title`, which the error handler (Step 7) uses. Two subclasses:
+  - `UpstreamError`: status 502, type `upstream-unavailable`, has a `retryable` flag.
+  - `UpstreamTimeoutError`: status 504, type `upstream-timeout`.
+- `withRetry(operation, { retries, baseDelayMs=200, maxDelayMs=2000, shouldRetry, onRetry, sleep, random })` uses exponential backoff with full jitter. Inject `sleep` and `random` so tests run instantly and deterministically.
+- `parseBookOwners(payload, log)`:
+  - A payload that isn't an array throws `UpstreamError`.
+  - An invalid owner (missing, negative or non-integer age) is **skipped**.
+  - An invalid book (empty name or type) is **skipped**.
+  - `books: null` or a missing `books` field is treated as an empty list.
+  - Known types are canonicalised, so `hardcover` becomes `Hardcover`.
+  - When anything is skipped, log one `warn` line with the **indices only**. Owner names are personal data and stay out of the logs.
+- `BookOwnersClient` implements `BookOwnersSource { fetchOwners({ log, requestId }) }`. It takes `fetchFn` as a parameter, defaulting to the global `fetch`, so tests can supply fake responses without MSW on the server.
+
+| Situation | Result | Retried? |
+|---|---|---|
+| Network error | `UpstreamError` (502) | yes |
+| HTTP 408, 429, 500, 502, 503 or 504 | `UpstreamError` (502) | yes |
+| Other 4xx | `UpstreamError` (502) | no |
+| `AbortSignal.timeout` fires (`TimeoutError`) | `UpstreamTimeoutError` (504) | no, so the worst-case latency stays bounded |
+| Invalid JSON | `UpstreamError` (502) | no |
+
+- Send `accept: application/json` and forward `x-request-id`. Log the upstream status, duration and attempt number. On a non-2xx response, cancel the response body so the connection can be reused.
+
+**Verify:** the tests cover every row of the table, the number of retries, a request ID being forwarded, the skip-and-warn behaviour, and that the logged warning contains no owner names.
+
+**Commit:** `feat(server): add resilient upstream client with timeout, retry and defensive parsing`
+
+---
+
+## Step 6 — Caching service
+
+**Goal:** reduce upstream load and survive upstream outages.
+
+**Files:** `src/services/bookOwnersService.ts`, `test/services/bookOwnersService.test.ts`
+
+**Details:**
+- `new BookOwnersService(source, { ttlMs, maxStaleMs, now? })`
+- `getOwners(ctx)` behaves like this:
+  - A fresh cache entry is returned from memory.
+  - Otherwise it shares a **single in-flight promise** across concurrent callers (`this.inFlight ??= this.refresh().finally(clear)`).
+- `refresh` failure handling: if a cached entry exists and `now - expiresAt <= maxStaleMs`, it logs a warning and returns the stale data (stale-if-error). Otherwise it rethrows.
+- A `hasData` getter reports whether any data has been cached, for the readiness check.
+- Document that the cache is per process and needs Redis if the service is scaled out.
+
+**Verify:** the tests use a fake clock and cover:
+- a cache hit within the TTL makes one upstream call
+- an expired entry triggers a refetch
+- 5 concurrent calls make 1 upstream call
+- stale data is served within `maxStaleMs` and an error is thrown once that window passes
+- `ttlMs: 0` always refetches
+
+**Commit:** `feat(server): add read-through cache with request coalescing and stale-if-error`
+
+---
+
+## Step 7 — Fastify app: routes, errors, security and docs
+
+**Goal:** the HTTP layer, built through a testable factory function.
+
+**Files:**
+- `src/app.ts`
+- `src/plugins/errorHandler.ts`
+- `src/routes/books.ts`, `src/routes/health.ts`
+- `test/app.test.ts`
+
+**Details:**
+- `buildApp({ config, booksService, logger? }): Promise<FastifyInstance>`. Taking the service as a parameter means tests can pass in a fake service.
+- Fastify options:
+  - `requestIdHeader: 'x-request-id'`
+  - `genReqId` uses `crypto.randomUUID()`
+  - `trustProxy` comes from config
+  - logger: pino with `redact: ['req.headers.authorization', 'req.headers.cookie']`, using `pino-pretty` only in development
+- An `onSend` hook echoes `x-request-id` back in the response.
+- Register in this order:
+  1. zod `validatorCompiler` and `serializerCompiler`
+  2. `@fastify/helmet`
+  3. `@fastify/cors`, only when `CORS_ORIGIN` is non-empty
+  4. `@fastify/rate-limit` (health routes opt out with `config: { rateLimit: false }`)
+  5. `@fastify/etag`
+  6. `@fastify/swagger` with `transform: jsonSchemaTransform` and `transformObject: jsonSchemaTransformObject`, so the `.meta({id})` schemas become components
+  7. `@fastify/swagger-ui` at `/docs` with `staticCSP: true`, only when `ENABLE_DOCS` is on
+  8. the routes
+- **`GET /api/v1/books?type=<BookType>`**
+  - The query schema is `{ type: BookTypeSchema.optional() }`, and the 200 response schema is `BooksResponseSchema`.
+  - The handler calls `booksService.getOwners({ log: req.log, requestId: req.id })`, then `groupBooksByOwnerCategory`, and returns `{ categories, filter: { type: type ?? null } }`.
+  - It sets `Cache-Control: public, max-age=30`. The etag plugin handles `If-None-Match` and returns 304.
+- **Health routes:**
+  - `GET /health/live` always returns `200 { status: 'ok' }`.
+  - `GET /health/ready` returns `200 { status: 'ready' }` if the service has data or a fetch succeeds, and `503 { status: 'unavailable' }` otherwise.
+- **Error handler**, which always responds with `application/problem+json` and includes `requestId` and `instance: req.url`:
+
+| Error | Status | Problem type |
+|---|---|---|
+| `hasZodFastifySchemaValidationErrors(err)` | 400 | `validation-error` (put the zod messages in `detail`) |
+| `AppError` | `err.statusCode` | `err.problemType` |
+| Rate limit exceeded | 429 | `rate-limited` |
+| Unknown route (`setNotFoundHandler`) | 404 | `not-found` |
+| Anything else | 500 | `internal-error`, with a **generic** message. Log the real error at `error` level. |
+
+  Use the type URI `https://bupa-owners-and-books/problems/<slug>`, and document it.
+
+**Verify:** `app.inject()` tests covering:
+- a 200 response with the golden data
+- `?type=hardcover` (lowercase) returning the hardcover data with `filter.type` set to `Hardcover`
+- `?type=foo` returning a 400 problem+json
+- 502 and 504 mapping
+- a 404 problem
+- `x-request-id` echoed back when provided and generated when not
+- a 304 when `If-None-Match` is sent
+- the readiness check returning 200 and 503
+- `/docs/json` containing the `BooksResponse` component
+- helmet headers present, and the 429 response after exceeding a small test limit
+
+**Commit:** `feat(server): expose books API with problem+json errors, health checks, security headers and OpenAPI`
+
+---
+
+## Step 8 — Server entry point and build
+
+**Goal:** a runnable, production-buildable server.
+
+**Files:** `src/server.ts`, `tsup.config.ts`
+
+**Details:**
+- `server.ts` does the following:
+  - calls `loadConfig()`, and on a `ConfigError` writes it to stderr and runs `process.exit(1)`
+  - wires up `BookOwnersClient` and `BookOwnersService`, then `buildApp`
+  - calls `app.listen({ host, port })`
+  - on `SIGTERM` or `SIGINT`, calls `app.close()`, with a 10s timer that forces `process.exit(1)`
+  - logs and exits on `unhandledRejection`
+- `tsup` settings: entry `src/server.ts`, `format: ['esm']`, `platform: 'node'`, `target: 'node22'`, `sourcemap: true`, `clean: true`, and **`noExternal: ['@bupa/shared']`**.
+
+**Verify (against the live API):**
+```bash
+npm run dev -w @bupa/server
+curl -s localhost:3000/api/v1/books | jq                    # matches the golden "All" data
+curl -s 'localhost:3000/api/v1/books?type=Hardcover' | jq   # matches the golden "Hardcover" data
+curl -si 'localhost:3000/api/v1/books?type=foo'             # 400 application/problem+json
+UPSTREAM_BASE_URL=http://localhost:9 npm run dev -w @bupa/server   # then curl: 502 problem
+npm run build -w @bupa/server && npm start                  # the built bundle works the same
+```
+Open http://localhost:3000/docs to see Swagger UI.
+
+**Commit:** `feat(server): add entrypoint with graceful shutdown and production build`
+
+---
+
+## Step 9 — Web app scaffold and static UI
+
+**Goal:** the React app with a layout that matches both screenshots, using hard-coded data at this stage.
+
+**Files:**
+- `apps/web/{package.json,tsconfig.json,vite.config.ts,index.html}`
+- `src/main.tsx`, `src/App.tsx`
+- `src/styles/{tokens.css,global.css}`
+- `src/components/{AppHeader,BookCategory,BookList,Actions}/*.tsx` and `*.module.css`
+
+**Details:**
+- Dependencies:
+  - runtime: `react`, `react-dom`, `@tanstack/react-query`, `zod`, `@bupa/shared`
+  - dev: `vite`, `@vitejs/plugin-react`, `@types/react`, `@types/react-dom`, `vitest`, `@vitest/coverage-v8`, `jsdom`, `@testing-library/{react,user-event,jest-dom}`, `msw`, `vitest-axe` (or `jest-axe`)
+- `vite.config.ts`:
+  - `server.proxy` and `preview.proxy` both send `/api` to `http://localhost:3000`
+  - the Vitest `test` block uses `environment: 'jsdom'` and a `setupFiles` entry
+- `tokens.css`:
+  ```css
+  :root {
+    --color-brand: #0079c8;
+    --color-on-brand: #fff;
+    --color-text: #111;
+    --color-rule: #ccc;
+    --radius: 6px;
+    --shadow-card: 4px 4px 0 #555;
+    --space-1: 4px; /* ... */
+    --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  ```
+- **Mobile first**:
+  - Base styles cover **≤600px**: categories stacked in bordered cards with the offset shadow, then a rule, a full-width "Get Books" button, and "Hardcover only" centred below it.
+  - `@media (min-width: 601px)` switches to two columns side by side, centred, with no cards. The actions row is right-aligned, with "Hardcover only" to the left of the button.
+  - Put the breakpoint (`600px`) in one documented place in the CSS.
+- Semantics:
+  - `<header>` contains the `<h1>Owners and Books</h1>`.
+  - `<main>` contains one `<section aria-labelledby>` per category, each with an `<h2>` and a `<ul>`.
+  - "Hardcover only" is a `<button>` **styled as a link**, because it performs an action.
+- Heading copy: `${filter === 'hardcover' ? 'Hardcover ' : ''}Books owned by ${label}`.
+
+**Verify:** `npm run dev -w @bupa/web` (with the server running). Compare against the screenshots at 1280px and 390px wide. White text on #0079c8 has a contrast ratio of about 4.6:1, which passes AA.
+
+**Commit:** `feat(web): scaffold React app with responsive layout matching designs`
+
+---
+
+## Step 10 — Web data fetching and UI states
+
+**Goal:** connect the UI to the BFF, with every state handled.
+
+**Files:**
+- `src/api/booksApi.ts`, `src/api/ApiError.ts`
+- `src/hooks/useBooks.ts`
+- `src/components/StatusMessage/*`, `src/components/ErrorBoundary.tsx`
+- `App.tsx` updated
+
+**Details:**
+- `fetchBooks({ type, signal })` calls `GET /api/v1/books[?type=Hardcover]`.
+  - If the response isn't ok, it parses the problem+json and throws an `ApiError(status, title, requestId)`.
+  - It parses the body with `BooksResponseSchema`, so a contract mismatch throws an error that is shown to the user.
+- `useBooks(filter)` wraps `useQuery`:
+  - `queryKey: ['books', filter]`
+  - `enabled: filter !== null`
+  - `staleTime: 30_000`
+  - `retry`: up to 2 times, but not on 4xx errors
+- `App` state is `filter: 'all' | 'hardcover' | null`, starting at `null`.
+  - **Get Books** sets it to `'all'` and calls `refetch` if it was already `'all'`.
+  - **Hardcover only** sets it to `'hardcover'`.
+  - Set `aria-pressed` on the active control.
+- States:
+  - **Idle**: the prompt "Select *Get Books* to see the list."
+  - **Loading**: a skeleton or "Loading books…" message, with `aria-busy`
+  - **Error**: a friendly message plus the reference ID, and a **Try again** button
+  - **Empty category**: "No books found."
+  - **Success**: the lists
+- Wrap the results region in `aria-live="polite"`. Wrap the whole app in `ErrorBoundary` and `QueryClientProvider`.
+
+**Verify:** run it manually against the live API through the dev proxy and click through every state. To see the error state, stop the server and click **Get Books**.
+
+**Commit:** `feat(web): fetch books via BFF with loading, error, empty and retry states`
+
+---
+
+## Step 11 — Web tests
+
+**Goal:** behaviour-level component tests.
+
+**Files:**
+- `src/test/{setup.ts,server.ts,handlers.ts,fixtures.ts}`
+- `src/App.test.tsx`
+- `src/api/booksApi.test.ts`
+- `vite.config.ts` updated with coverage thresholds of about 90%
+
+**Details:** use an MSW `setupServer` that returns golden fixtures based on the `type` query parameter. Use `userEvent` for clicks.
+
+**Required tests:**
+1. Initially the prompt is shown and no request is made.
+2. **Get Books** shows the headings "Books owned by Adults" and "Books owned by Children", with the lists in the golden order.
+3. **Hardcover only** changes the headings to "Hardcover Books owned by …" and shows the hardcover lists.
+4. **Get Books** again resets to all books and the plain headings.
+5. A 502 problem shows the error with its reference ID, and **Try again** recovers.
+6. An empty category shows "No books found."
+7. A malformed response, i.e. a contract mismatch, shows the error state.
+8. An `axe` scan finds no violations in the idle, success and error states.
+9. Keyboard use: Tab reaches both controls, and Enter or Space activates them.
+
+**Verify:** `npm run test:coverage -w @bupa/web`
+
+**Commit:** `test(web): cover user flows, error handling and accessibility`
+
+---
+
+## Step 12 — End-to-end tests (Playwright)
+
+**Goal:** real-browser tests of the whole stack at both breakpoints, run deterministically.
+
+**Files:**
+- `e2e/{package.json,playwright.config.ts,tsconfig.json}`
+- `e2e/stub-upstream.ts`
+- `e2e/tests/books.spec.ts`
+
+**Details:**
+- `stub-upstream.ts` is a tiny `node:http` server on port 4010 that serves the golden fixture at `/api/v1/bookowners`. Make it return a 500 when the `X-Stub-Fail` header is set, if you want to test the error path. Otherwise, route-mock the browser call for that case.
+- `webServer` in the Playwright config starts three processes:
+  1. the stub upstream on `:4010`
+  2. the **built** server on `:3000`, with `UPSTREAM_BASE_URL=http://localhost:4010`
+  3. `vite preview` on `:4173`, which proxies `/api`
+- Two projects: `desktop` (1280×800) and `mobile` (`devices['iPhone 13']`, 390px wide).
+- Specs:
+  - the full flow from Step 11, items 2 to 4
+  - **layout**: on desktop both category sections share the same `boundingBox().y`; on mobile the second section is below the first
+  - the error state (via `page.route` returning a 502)
+  - a keyboard-only flow
+- A `@live` tagged smoke test hits the real Bupa API and is excluded by default with `grepInvert: /@live/`.
+- The `e2e` script runs `playwright test`.
+
+**Verify:** `npx playwright install chromium`, then `npm run build && npm run test:e2e`.
+
+**Commit:** `test(e2e): add Playwright tests for desktop and mobile flows`
+
+---
+
+## Step 13 — Docker
+
+**Goal:** `docker compose up --build` runs the whole app at http://localhost:8080.
+
+**Files:**
+- `apps/server/Dockerfile`, `apps/web/Dockerfile`
+- `apps/web/nginx.conf`
+- `docker-compose.yml`
+- `.dockerignore`
+
+**Details:**
+- **Server image** (build context is the repo root):
+  - `deps` stage: copy the root `package.json` and `package-lock.json` plus every workspace `package.json`, then run `npm ci`.
+  - `build` stage: copy the sources and run `npm run build -w @bupa/server`.
+  - `runtime` stage: `node:22-alpine` with `NODE_ENV=production`. Run `npm ci --omit=dev -w @bupa/server`, copy `dist/`, set `USER node`, and expose 3000.
+  - Add `HEALTHCHECK CMD wget -qO- http://localhost:3000/health/live || exit 1`.
+- **Web image**:
+  - Build with `npm run build -w @bupa/web`.
+  - Serve with `nginxinc/nginx-unprivileged:alpine`, so it doesn't run as root.
+  - `nginx.conf`:
+    - `location /api/ { proxy_pass http://server:3000; }`, forwarding `X-Request-Id` and `X-Forwarded-For`
+    - SPA fallback with `try_files $uri /index.html`
+    - long-lived cache headers for hashed `/assets/`, and `no-cache` for `index.html`
+    - security headers: CSP `default-src 'self'`, `X-Content-Type-Options`, `Referrer-Policy`, and `frame-ancestors 'none'`
+    - gzip
+- **Compose**:
+  - `server`: environment variables taken from `.env.example`, `TRUST_PROXY=true`, and a healthcheck.
+  - `web`: `depends_on: server: condition: service_healthy`, and ports `8080:8080`.
+
+**Verify:** `docker compose up --build`. Open http://localhost:8080 and click through the full flow. Check that `docker compose ps` shows both containers as healthy and that `docker image ls` shows reasonably small images.
+
+**Commit:** `build: add Dockerfiles, nginx config and docker-compose`
+
+---
+
+## Step 14 — CI (GitHub Actions) and Dependabot
+
+**Goal:** every push and pull request is checked automatically.
+
+**Files:** `.github/workflows/ci.yml`, `.github/dependabot.yml`
+
+**Details:**
+- Triggers: `push` to `main` and `pull_request`. Settings:
+  - `permissions: contents: read`
+  - `concurrency` with cancel-in-progress
+- Jobs:
+  1. **quality**: `actions/setup-node` with `node-version-file: .nvmrc` and `cache: npm`. Then `npm ci`, `format:check`, `lint`, `typecheck`, `test:coverage` and `build`. Upload the coverage as an artifact.
+  2. **e2e** (needs `quality`): `npm ci`, `npx playwright install --with-deps chromium`, `npm run build`, `npm run test:e2e`. Upload `playwright-report` with `if: always()`.
+  3. **docker** (needs `quality`): `docker compose build`, or `docker/build-push-action` with `push: false`.
+- Dependabot: weekly updates for `npm`, `github-actions` and `docker`. Group the minor and patch updates.
+
+**Verify:** push to a GitHub branch and confirm all three jobs are green.
+
+**Commit:** `ci: add GitHub Actions pipeline and Dependabot`
+
+---
+
+## Step 15 — Documentation
+
+**Goal:** documentation that makes your reasoning visible to the reviewers.
+
+**Files:**
+- `README.md`
+- `docs/ASSUMPTIONS.md`
+- `docs/adr/0001-backend-for-frontend.md`, `0002-fastify-and-zod.md`, `0003-monorepo-with-shared-contract.md`
+- `docs/screenshots/{desktop,mobile}.png`
+- `CLAUDE.md`
+
+**Details:**
+- **README** sections:
+  - overview and screenshots
+  - quick start: `nvm use && npm ci && npm run dev`, and `docker compose up --build`
+  - a scripts table
+  - architecture: a Mermaid diagram of Browser → nginx/Vite proxy → BFF → cache → Bupa API
+  - the API contract, with a link to `/docs`
+  - configuration, listing the environment variables
+  - testing strategy, and CI
+  - accessibility notes
+  - a "What I'd do next" section: auth, a shared Redis cache, CDN, OpenTelemetry traces and metrics, feature flags, i18n, visual regression tests, contract tests against the upstream
+- **ASSUMPTIONS.md**: the 10 assumptions from PLAN.md, plus anything new you decided while implementing, such as the `types[]` per title decision and not retrying timeouts.
+- **ADRs**: use the Context / Decision / Consequences format, with about 10 lines each.
+- **CLAUDE.md**: the commands (including running a single test with `npx vitest run -w @bupa/server test/domain/books.test.ts -t "golden"`), the architecture summary, and the conventions.
+
+**Verify:** a fresh clone followed by the README quick start works without any extra steps.
+
+**Commit:** `docs: add README, assumptions, ADRs and screenshots`
+
+---
+
+## Step 16 — Final review and submission (no new features)
+
+- [ ] `npm run validate` and `npm run test:e2e` pass locally, and CI is green.
+- [ ] `npm audit --omit=dev` shows no high or critical issues.
+- [ ] Manual check against the brief:
+  - [ ] Get Books shows everything, grouped and sorted.
+  - [ ] Hardcover only changes the headings and the lists.
+  - [ ] The blue is #0079c8.
+  - [ ] The layout switches at 600px.
+  - [ ] It's a React app.
+  - [ ] The assumptions are documented.
+- [ ] Lighthouse accessibility score is at least 95, and the app works with keyboard only.
+- [ ] No `console.log`, TODOs, secrets or committed `.env` files.
+- [ ] The commit history reads as a story, with one commit per step.
+- [ ] Push to a **public GitHub repo**, or share it with the recruiter. Send the link to your recruitment contact.
+
+**Optional commit:** `chore: final polish` (only if this step needed fixes).

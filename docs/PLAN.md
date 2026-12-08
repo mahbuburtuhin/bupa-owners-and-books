@@ -77,7 +77,7 @@ Book types seen: `Hardcover`, `Paperback`, `Ebook`. Only Hardcover is ever used 
 
 ## Architecture
 
-npm-workspaces monorepo (Node 22 LTS, already installed):
+npm-workspaces monorepo (Node 26 Active LTS, see ADR 0010):
 
 ```
 apps/server/      Fastify 5 + TypeScript BFF
@@ -163,7 +163,7 @@ Layered so the domain logic stays pure and testable:
 ## DevOps
 
 - **Docker**:
-  - Multi-stage `apps/server/Dockerfile` (node:22-alpine, non-root user, HEALTHCHECK).
+  - Multi-stage `apps/server/Dockerfile` (node:26-alpine, non-root user, HEALTHCHECK).
   - `apps/web/Dockerfile` builds static assets and serves them with nginx, proxying `/api` to the server and adding SPA fallback and security headers.
   - `docker-compose.yml` brings everything up with one command at http://localhost:8080.
 - **GitHub Actions** `ci.yml`, on push and PR:
@@ -187,7 +187,7 @@ Layered so the domain logic stays pure and testable:
   8. Owner names aren't displayed or returned (data minimisation).
   9. Upstream data is cached for a short TTL because it's static reference data.
   10. Mobile is ≤600px.
-- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions. Planned: 0010 TanStack Query.
+- **docs/adr/**: an Architecture Decision Record for each significant decision, written in the same commit as the change (see ADR 0001). Existing ADRs: 0001 the ADR process, 0002 the BFF, 0003 the monorepo with a shared contract, 0004 ESLint 10, 0005 the API scope. Also written: 0006 Fastify and zod, 0007 upstream resilience, 0008 the cache, 0009 the HTTP API conventions, 0010 Node 26. Planned: 0011 TanStack Query.
 - **CLAUDE.md**: commands and architecture for future Claude Code sessions (this completes the earlier `/init` request).
 
 ## Execution order (each step is one or more conventional commits)

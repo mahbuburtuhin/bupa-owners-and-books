@@ -41,7 +41,7 @@ Check the subject length before committing: `git log -1 --format=%s | awk '{prin
 
 ## Step 0 — Prerequisites and pinned versions (no commit)
 
-Tools: Node **22.12+** (Vite 8 needs `^20.19 || >=22.12`), npm 10, git, Docker + Compose.
+Tools: **Node 26** (the Active LTS, see [ADR 0010](./adr/0010-target-node-26-lts.md)) with npm 11, installed with nvm (`nvm install && nvm use` reads `.nvmrc`), plus git and Docker with Compose.
 
 Versions I checked against the npm registry on 2026-12-08, with the compatibility notes that matter:
 
@@ -66,15 +66,15 @@ Versions I checked against the npm registry on 2026-12-08, with the compatibilit
 
 **Environment check (2026-12-08):**
 
-| Tool             | Status                                                                                                                      |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Node             | v22.12.0. This is exactly Vite 8's minimum, so it's OK. A newer 22.x LTS is optional.                                       |
-| npm              | 10.9.0                                                                                                                      |
-| git              | 2.53.0                                                                                                                      |
-| Docker / Compose | 29.9.3 / v5.7.0, daemon running                                                                                             |
-| gh CLI           | 2.102.0 (for creating the GitHub repo)                                                                                      |
-| nvm              | **not installed**. `.nvmrc` is still useful for CI and other developers, but locally you'd skip `nvm use`.                  |
-| git identity     | **not set**. Run this before the first commit: `git config --global user.name "…"` and `git config --global user.email "…"` |
+| Tool             | Status                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Node             | v22.12.0 at first. **Superseded by ADR 0010:** Node 26.14.0 is now installed with nvm, and `nvm use` activates it in this repo. |
+| npm              | 10.9.0                                                                                                                          |
+| git              | 2.53.0                                                                                                                          |
+| Docker / Compose | 29.9.3 / v5.7.0, daemon running                                                                                                 |
+| gh CLI           | 2.102.0 (for creating the GitHub repo)                                                                                          |
+| nvm              | v0.41.0, installed per user (`~/.nvm`, sourced from `~/.zshrc`). Its default is `system`, so other projects keep Node 22.       |
+| git identity     | **not set**. Run this before the first commit: `git config --global user.name "…"` and `git config --global user.email "…"`     |
 
 Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` returns `[{ name, age, books: [{ name, type }] }]`. There's no CORS and no response schema. **It's deliberately unreliable** (30 samples): about 65% valid JSON, about 20% a `200` with an empty body, about 10% a `429` with no `Retry-After`, and about 7% a `200` with a partial, malformed payload (2 of 5 owners, upper-case keys). Step 5 handles this. The types seen are `Hardcover`, `Paperback` and `Ebook`. Only **Hardcover** is a filter, because that's all the brief needs. Other types are still read and shown under Get Books.
 
@@ -90,13 +90,13 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 - `tsconfig.base.json`
 - `eslint.config.js`
 - `.prettierrc.json`, `.prettierignore`
-- `.editorconfig`, `.gitignore`, `.nvmrc` (containing `22.12.0`)
+- `.editorconfig`, `.gitignore`, `.nvmrc` (containing `26`, see ADR 0010. It was `22.12.0` until then)
 - `.husky/pre-commit`
 - `.vscode/extensions.json`
 
 **Details:**
 
-- Root `package.json` settings: `"private": true`, `"type": "module"` and `"engines": { "node": ">=22.12.0" }`. The scripts:
+- Root `package.json` settings: `"private": true`, `"type": "module"` and `"engines": { "node": ">=26.0.0", "npm": ">=11" }` (from ADR 0010, with `engine-strict=true` in `.npmrc`). The scripts:
   ```json
   "dev": "concurrently -k -n server,web \"npm:dev -w @bupa/server\" \"npm:dev -w @bupa/web\"",
   "build": "npm run build -w @bupa/server -w @bupa/web",
@@ -556,7 +556,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 
 **Verify:** run it manually against the live API through the dev proxy and click through every state. To see the error state, stop the server and click **Get Books**.
 
-**ADR:** `docs/adr/0010-tanstack-query-for-server-state.md`. Covers TanStack Query versus plain `useEffect` and `fetch` (caching, retry, cancellation, race conditions), and parsing responses with the shared schema.
+**ADR:** `docs/adr/0011-tanstack-query-for-server-state.md`. Covers TanStack Query versus plain `useEffect` and `fetch` (caching, retry, cancellation, race conditions), and parsing responses with the shared schema.
 
 **Commit:** `feat(web): fetch books via BFF with loading, error and empty states`
 
@@ -641,7 +641,7 @@ Open http://localhost:3000/docs to see Swagger UI.
 - **Server image** (build context is the repo root):
   - `deps` stage: copy the root `package.json` and `package-lock.json` plus every workspace `package.json`, then run `npm ci`.
   - `build` stage: copy the sources and run `npm run build -w @bupa/server`.
-  - `runtime` stage: `node:22-alpine` with `NODE_ENV=production`. Run `npm ci --omit=dev -w @bupa/server`, copy `dist/`, set `USER node`, and expose 3000.
+  - `runtime` stage: `node:26-alpine` with `NODE_ENV=production`. Run `npm ci --omit=dev -w @bupa/server`, copy `dist/`, set `USER node`, and expose 3000.
   - Add `HEALTHCHECK CMD wget -qO- http://localhost:3000/health/live || exit 1`.
 - **Web image**:
   - Build with `npm run build -w @bupa/web`.

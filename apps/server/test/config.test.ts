@@ -21,7 +21,7 @@ describe('loadConfig', () => {
       LOG_LEVEL: 'info',
       UPSTREAM_BASE_URL: 'https://digitalcodingtest.bupa.com.au',
       UPSTREAM_TIMEOUT_MS: 5000,
-      UPSTREAM_RETRIES: 2,
+      UPSTREAM_RETRIES: 3,
       CACHE_TTL_MS: 60_000,
       CACHE_MAX_STALE_MS: 3_600_000,
       CORS_ORIGIN: [],

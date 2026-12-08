@@ -26,7 +26,7 @@ const ConfigSchema = z.object({
 
   UPSTREAM_BASE_URL: httpUrl.default('https://digitalcodingtest.bupa.com.au'),
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
-  UPSTREAM_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+  UPSTREAM_RETRIES: z.coerce.number().int().min(0).max(5).default(3),
 
   CACHE_TTL_MS: z.coerce.number().int().min(0).default(60_000),
   CACHE_MAX_STALE_MS: z.coerce.number().int().min(0).default(3_600_000),

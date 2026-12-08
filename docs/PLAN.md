@@ -55,6 +55,8 @@ Swagger (`/swagger/v1/swagger.json`) has a single untyped `GET /api/v1/bookowner
 ]
 ```
 
+**Observed reliability (30 samples):** about 65% valid; about 20% a `200` with an empty body; about 10% a `429` with no `Retry-After`; about 7% a `200` with a partial, malformed payload (2 of 5 owners, upper-case keys). See ADR 0007.
+
 Book types seen: `Hardcover`, `Paperback`, `Ebook`. Only Hardcover is ever used as a filter, because the brief only needs All vs Hardcover. Charles (17) is the boundary case and is a child.
 
 ### Expected outputs (golden fixtures, which match the screenshots)
@@ -90,7 +92,7 @@ docker/, .github/workflows/, docs/
 Layered so the domain logic stays pure and testable:
 
 - `config/`: environment variables validated with zod (`PORT`, `UPSTREAM_BASE_URL`, `UPSTREAM_TIMEOUT_MS`, `CACHE_TTL_MS`, `CORS_ORIGIN`, `LOG_LEVEL`, `RATE_LIMIT_*`). The app fails fast on bad config. A `.env.example` is committed.
-- `clients/bookOwnersClient.ts`: native `fetch` with an `AbortSignal.timeout`, a bounded retry with backoff for 5xx and network errors, and zod validation of the upstream payload. Each invalid owner or book record is **skipped and logged as a warning**, so one bad record doesn't fail the whole response. `books: null` is treated as an empty list.
+- `upstream/bookOwnersClient.ts`: native `fetch` with a per-attempt `AbortSignal.timeout`, and up to 3 retries with jittered backoff for network errors, 408/429/5xx, empty bodies and invalid payloads. Validation is **strict**: if any record is invalid, the whole response is rejected and retried, so partial data is never served (ADR 0007). `books: null` is treated as an empty list.
 - `cache/`: an in-memory TTL cache in front of the upstream call (default 60s), with in-flight request de-duplication. If upstream fails, the last good response is served stale and the failure is logged.
 - `domain/books.ts`: pure functions.
   - `categoriseOwner(age)` returns `adult` if age ≥ 18, otherwise `child`. Age must be a non-negative integer.

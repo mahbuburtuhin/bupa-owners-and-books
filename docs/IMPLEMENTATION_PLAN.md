@@ -76,7 +76,7 @@ Versions I checked against the npm registry on 2026-12-08, with the compatibilit
 | nvm              | **not installed**. `.nvmrc` is still useful for CI and other developers, but locally you'd skip `nvm use`.                  |
 | git identity     | **not set**. Run this before the first commit: `git config --global user.name "…"` and `git config --global user.email "…"` |
 
-Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` returns `[{ name, age, books: [{ name, type }] }]`. There's no CORS and no response schema. The types seen are `Hardcover`, `Paperback` and `Ebook`. Only **Hardcover** is a filter, because that's all the brief needs. Other types are still read and shown under Get Books.
+Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` returns `[{ name, age, books: [{ name, type }] }]`. There's no CORS and no response schema. **It's deliberately unreliable** (30 samples): about 65% valid JSON, about 20% a `200` with an empty body, about 10% a `429` with no `Retry-After`, and about 7% a `200` with a partial, malformed payload (2 of 5 owners, upper-case keys). Step 5 handles this. The types seen are `Hardcover`, `Paperback` and `Ebook`. Only **Hardcover** is a filter, because that's all the brief needs. Other types are still read and shown under Get Books.
 
 ---
 
@@ -174,8 +174,8 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 
 - Dependencies: **add each one in the step that first uses it**, so every commit contains only what that step needs.
   - Step 3: runtime `zod`; dev `@bupa/shared`, `vitest`, `@vitest/coverage-v8`, `@types/node@^22`
-  - Step 5: `fastify` (for the logger type)
-  - Step 7: `@fastify/{cors,etag,helmet,rate-limit,swagger,swagger-ui}` and `fastify-type-provider-zod`
+  - Step 5: nothing new. The upstream client depends on a small `Logger` interface that pino satisfies, not on Fastify.
+  - Step 7: `fastify`, `@fastify/{cors,etag,helmet,rate-limit,swagger,swagger-ui}` and `fastify-type-provider-zod`
   - Step 8: dev `tsx`, `tsup`, `pino-pretty`
 
   Put `@bupa/shared` in **devDependencies**. It gets bundled into the build, so the runtime image doesn't need it.
@@ -197,7 +197,7 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 | `LOG_LEVEL`                               | `info`                                  | one of the pino levels                            |
 | `UPSTREAM_BASE_URL`                       | `https://digitalcodingtest.bupa.com.au` | URL                                               |
 | `UPSTREAM_TIMEOUT_MS`                     | `5000`                                  | > 0                                               |
-| `UPSTREAM_RETRIES`                        | `2`                                     | 0 to 5                                            |
+| `UPSTREAM_RETRIES`                        | `3`                                     | 0 to 5 (raised from 2 in Step 5, see ADR 0007)    |
 | `CACHE_TTL_MS`                            | `60000`                                 | ≥ 0                                               |
 | `CACHE_MAX_STALE_MS`                      | `3600000`                               | ≥ 0 (the stale-if-error window)                   |
 | `CORS_ORIGIN`                             | empty                                   | comma-separated list of URLs; empty disables CORS |
@@ -270,46 +270,59 @@ groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategor
 
 ---
 
-## Step 5 — Upstream client: parsing, timeout and retry
+## Step 5 — Upstream client: strict validation, timeout and retry
 
-**Goal:** a resilient, defensive client for the Bupa API.
+**Goal:** a client for the Bupa API that survives its observed failure modes, and never serves partial data.
 
 **Files:**
 
-- `src/errors.ts`
-- `src/lib/retry.ts`
-- `src/upstream/parseBookOwners.ts`
-- `src/upstream/bookOwnersClient.ts`
-- tests for each of the above
+- `src/errors.ts`, `src/lib/logger.ts`, `src/lib/retry.ts`
+- `src/upstream/parseBookOwners.ts`, `src/upstream/bookOwnersClient.ts`
+- `test/lib/retry.test.ts`, `test/upstream/parseBookOwners.test.ts`, `test/upstream/bookOwnersClient.test.ts`
+- `test/fixtures/upstreamResponses.ts`: verbatim captured failures (empty body, the 429 body, both partial payloads)
+- `src/config.ts`, `test/config.test.ts`, `.env.example`: `UPSTREAM_RETRIES` default changes from 2 to 3
+- `docs/adr/0007-upstream-resilience-policy.md`, and assumptions A8 to A12 in `docs/ASSUMPTIONS.md`
 
 **Details:**
 
 - `errors.ts` defines an abstract `AppError` with `statusCode`, `problemType` and `title`, which the error handler (Step 7) uses. Two subclasses:
-  - `UpstreamError`: status 502, type `upstream-unavailable`, has a `retryable` flag.
+  - `UpstreamError`: status 502, type `upstream-unavailable`, with a `retryable` flag and `details` (log-only diagnostics).
   - `UpstreamTimeoutError`: status 504, type `upstream-timeout`.
+- `lib/logger.ts` defines a `Logger` interface (`debug`, `info`, `warn`, `error`, each taking `(context, message)`). Pino, and therefore Fastify's `request.log`, satisfies it structurally, so the client doesn't depend on Fastify, and tests pass `vi.fn<Logger['info']>()` spies.
 - `withRetry(operation, { retries, baseDelayMs=200, maxDelayMs=2000, shouldRetry, onRetry, sleep, random })` uses exponential backoff with full jitter. Inject `sleep` and `random` so tests run instantly and deterministically.
-- `parseBookOwners(payload, log)`:
-  - A payload that isn't an array throws `UpstreamError`.
-  - An invalid owner (missing, negative or non-integer age) is **skipped**.
-  - An invalid book (empty name or type) is **skipped**.
-  - `books: null` or a missing `books` field is treated as an empty list.
-  - Type strings are trimmed but otherwise kept as they are. The domain compares types case-insensitively, so they don't need canonicalising.
-  - When anything is skipped, log one `warn` line with the **indices only**. Owner names are personal data and stay out of the logs.
-- `BookOwnersClient` implements `BookOwnersSource { fetchOwners({ log, requestId }) }`. It takes `fetchFn` as a parameter, defaulting to the global `fetch`, so tests can supply fake responses without MSW on the server.
+- `parseBookOwners(payload)` is **strict**:
+  - It parses with `z.array(owner)`, where an owner is `{ age: int >= 0, books: array | null }` and a book is `{ name: trimmed non-empty, type: trimmed non-empty }`.
+  - **Any** invalid record throws a retryable `UpstreamError`, with up to 5 `path: message` details and never any values.
+  - `books: null` becomes `[]`, but a **missing** `books` key is invalid. Unknown extra fields are ignored. The owner's name is dropped.
+- `BookOwnersClient({ baseUrl, timeoutMs, retries, fetchFn?, sleep?, random? })` implements `BookOwnersSource { fetchOwners({ log, requestId }) }`. Each attempt:
+  - creates its own `AbortSignal.timeout(timeoutMs)`, which covers the headers **and** the body
+  - sends `accept: application/json` and forwards `x-request-id`
+  - reads the body with `response.text()`, so an empty body is reported separately from invalid JSON
+  - logs `{ upstream, status, bodyLength, durationMs, attempt }` at `info`, and each retry at `warn`
+  - in its `catch`, treats `signal.aborted` as a timeout
 
-| Situation                                    | Result                       | Retried?                                    |
-| -------------------------------------------- | ---------------------------- | ------------------------------------------- |
-| Network error                                | `UpstreamError` (502)        | yes                                         |
-| HTTP 408, 429, 500, 502, 503 or 504          | `UpstreamError` (502)        | yes                                         |
-| Other 4xx                                    | `UpstreamError` (502)        | no                                          |
-| `AbortSignal.timeout` fires (`TimeoutError`) | `UpstreamTimeoutError` (504) | no, so the worst-case latency stays bounded |
-| Invalid JSON                                 | `UpstreamError` (502)        | no                                          |
+| Situation                                                  | Result                       | Retried?                                    |
+| ---------------------------------------------------------- | ---------------------------- | ------------------------------------------- |
+| Network error                                              | `UpstreamError` (502)        | yes                                         |
+| HTTP 408, 429, 500, 502, 503 or 504                        | `UpstreamError` (502)        | yes                                         |
+| Any other non-2xx status                                   | `UpstreamError` (502)        | no                                          |
+| 2xx with an empty body, invalid JSON or any invalid record | `UpstreamError` (502)        | yes                                         |
+| No headers or body within `timeoutMs`                      | `UpstreamTimeoutError` (504) | no, so the worst-case latency stays bounded |
 
-- Send `accept: application/json` and forward `x-request-id`. Log the upstream status, duration and attempt number. On a non-2xx response, cancel the response body so the connection can be reused.
+**Verify:**
 
-**Verify:** the tests cover every row of the table, the number of retries, a request ID being forwarded, the skip-and-warn behaviour, and that the logged warning contains no owner names.
+- `npm run test:coverage -w @bupa/server` passes (103 tests, 100%). The tests cover:
+  - every row of the table
+  - each **captured** failure fixture, followed by a successful retry
+  - giving up after `retries`
+  - a body that stalls after the headers arrive
+  - backoff delays with injected `random`
+  - the request ID header
+  - that log details contain no values or owner names
+- `npm run typecheck`
+- **Live smoke run:** a throwaway test (deleted afterwards) that calls the real upstream 10 times at 1 request per second. Every fetch should return 5 owners. Expect some runs to log retries, for example an empty body followed by a partial payload and then success.
 
-**ADR:** `docs/adr/0007-upstream-resilience-policy.md`. Covers the timeout value, which statuses are retried, exponential backoff with full jitter, why timeouts are **not** retried, and why invalid records are skipped instead of failing the whole response.
+**ADR:** `docs/adr/0007-upstream-resilience-policy.md`. Covers the observed failure modes, strict validation versus skipping records versus normalising key case, which outcomes are retried, exponential backoff with full jitter, why timeouts are **not** retried, and why the default is 3 retries (about 1.5% of fetches fail).
 
 **Commit:** `feat(server): add upstream client with timeout, retry and validation`
 

@@ -174,7 +174,7 @@ Layered so the domain logic stays pure and testable:
 ## Documentation (a key assessment criterion)
 
 - **README.md**: overview, screenshots, quick start (`npm i && npm run dev`, and `docker compose up`), scripts, architecture diagram (Mermaid), API contract, testing, CI, and a "What I'd do next" section (auth, CDN, distributed cache, feature flags, i18n, real telemetry backend).
-- **docs/ASSUMPTIONS.md**, listing every assumption:
+- **docs/ASSUMPTIONS.md**: each assumption is recorded in the commit that implements it, with where it's enforced (started in Step 4 with A1 to A7). The planned list:
   1. Age ≥ 18 is an Adult and ≤ 17 is a Child. A negative, non-integer or missing age makes the owner invalid, so it's excluded and logged.
   2. Titles are de-duplicated within each category (case-insensitive, trimmed). The brief asks for a list of books, not of ownership records. The response contains titles only, because that's all the UI displays.
   3. Sorting is case-insensitive using English locale collation, and leading articles are kept, so "The Hobbit" sorts under T, as in the screenshot.

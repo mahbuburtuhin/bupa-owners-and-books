@@ -8,7 +8,7 @@ This file breaks [PLAN.md](./PLAN.md) into **16 small steps**. Each step produce
 - **Verify**: what must pass before you commit
 - **Commit**: a ready-to-use [Conventional Commits](https://www.conventionalcommits.org/) subject that follows the [commit message convention](#commit-message-convention)
 
-**Definition of done for every step:** `npm run lint`, `npm run typecheck` and `npm test` pass (once they exist), and the commit contains only that step's changes. If the step makes a significant decision, its **ADR is written in the same commit** ([docs/adr](./adr/README.md), see ADR 0001), and a row is added to the ADR index.
+**Definition of done for every step:** `npm run lint`, `npm run typecheck` and `npm test` pass (once they exist), and the commit contains only that step's changes. If the step makes a significant decision, its **ADR is written in the same commit** ([docs/adr](./adr/README.md), see ADR 0001), and a row is added to the ADR index. Likewise, any **assumption** about an ambiguous requirement is added to [docs/ASSUMPTIONS.md](./ASSUMPTIONS.md) in the same commit, along with where it's enforced.
 
 ---
 
@@ -225,13 +225,19 @@ Upstream facts: `GET https://digitalcodingtest.bupa.com.au/api/v1/bookowners` re
 
 **Goal:** the core business rule as pure, fully tested functions. Write the tests first.
 
-**Files:** `apps/server/src/domain/books.ts`, `apps/server/test/domain/books.test.ts`, `apps/server/test/fixtures/bookOwners.ts` (a copy of the live upstream payload)
+**Files:**
+
+- `apps/server/src/domain/books.ts`
+- `apps/server/test/domain/books.test.ts`
+- `apps/server/test/fixtures/bookOwners.ts`: `bookOwnersPayload` (an exact copy of a valid live upstream response, names included), plus `expectedAllBooks` and `expectedHardcoverBooks`, which Step 7 reuses
+- `docs/ASSUMPTIONS.md`: started here with A1 to A7, the business-rule assumptions
 
 **Details:**
 
 ```ts
-export interface OwnedBook { name: string; type: string }
-export interface BookOwner { name: string; age: number; books: OwnedBook[] }
+export interface OwnedBook { readonly name: string; readonly type: string }
+export interface BookOwner { readonly age: number; readonly books: readonly OwnedBook[] }
+// No owner name: nothing needs it, and it must never leave the BFF (ADR 0005)
 
 categoriseOwner(age: number): CategoryKey
 // age >= 18 -> 'adults', otherwise 'children'; throws RangeError for a negative or non-integer age
@@ -242,7 +248,7 @@ compareTitles(a, b): number
 groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategory[]
 ```
 
-- Filter by type case-insensitively.
+- Filter by type case-insensitively, ignoring surrounding whitespace. A title is included if **any** copy in that category matches.
 - De-duplicate on the title after `trim().toLocaleLowerCase('en')`, keeping the first spelling seen. Use a `Map<key, title>` per category. The output is plain title strings.
 - Sort with `compareTitles`. Leading articles count, so "The Hobbit" sorts under **T**, which matches the screenshot.
 - Always return both categories in the order `adults`, `children`, even when one is empty.
@@ -258,7 +264,7 @@ groupBooksByOwnerCategory(owners, { type?: FilterBookType | null }): BookCategor
 - Empty input returns two empty categories, and an owner with no books contributes nothing.
 - The type filter matches regardless of the casing of the stored type.
 
-**Verify:** `npm test -w @bupa/server` passes with 100% coverage of `domain/`.
+**Verify:** write the tests **first** and watch them fail (module not found), then implement. `npm run test:coverage -w @bupa/server` then passes with 100% coverage. Also run `npm run typecheck`, because Vitest doesn't type-check, so a wrong test helper call can pass at runtime and only fail `tsc`.
 
 **Commit:** `feat(server): group, de-duplicate and sort books by owner age category`
 
@@ -673,7 +679,7 @@ Open http://localhost:3000/docs to see Swagger UI.
   - testing strategy, and CI
   - accessibility notes
   - a "What I'd do next" section: auth, a shared Redis cache, CDN, OpenTelemetry traces and metrics, feature flags, i18n, visual regression tests, contract tests against the upstream
-- **ASSUMPTIONS.md**: the 10 assumptions from PLAN.md, plus anything new you decided while implementing, such as only Hardcover being a filter (per the brief), the response containing titles only, and not retrying timeouts.
+- **ASSUMPTIONS.md**: review only. Each assumption is added in the step that implements it, starting in Step 4. Check that every entry still points at real code and tests, and link the file from the README.
 - **ADRs**: no new ones in this step. Check that the index in `docs/adr/README.md` is complete and link it from the README.
 - **CLAUDE.md**: the commands (including running a single test with `npx vitest run -w @bupa/server test/domain/books.test.ts -t "golden"`), the architecture summary, and the conventions.
 

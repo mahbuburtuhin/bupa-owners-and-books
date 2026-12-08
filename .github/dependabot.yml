@@ -42,3 +42,9 @@ updates:
     groups:
       docker-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # nginx's even minor versions are its stable line, and odd minors are mainline.
+      # The web image tracks stable (ADR 0014), so mainline minors are never proposed.
+      # Docker version ranges use Ruby syntax: "~> 1.31.0" means any 1.31.x.
+      - dependency-name: nginxinc/nginx-unprivileged
+        versions: ['~> 1.31.0', '~> 1.33.0', '~> 1.35.0', '~> 1.37.0']

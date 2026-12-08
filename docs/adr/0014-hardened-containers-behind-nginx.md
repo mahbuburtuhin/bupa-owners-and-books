@@ -68,3 +68,10 @@ lines so Dependabot can update them (Step 14).
   ingress in front.
 - In production, TLS terminates in front of nginx (a load balancer or ingress), where HSTS
   would also be set.
+
+## Notes
+
+- 2026-12-08: the web image tracks nginx's **stable** line (even minor versions, e.g. 1.30).
+  Dependabot proposed 1.31, which is **mainline**, because it reads tags as plain semver.
+  `.github/dependabot.yml` now ignores the odd mainline minors for
+  `nginxinc/nginx-unprivileged`, so only stable updates are proposed (the next one is 1.32).

@@ -662,6 +662,8 @@ All server checks should pass at 100% coverage.
   - serves the captured valid payload by default
   - chooses a failure mode from `x-request-id`: `e2e-upstream-{500|empty|partial|flaky}-<uuid>`
   - `flaky` fails once per ID, then succeeds
+- **Run with `workers: 1`.** All tests share one BFF, and its request coalescing would otherwise let a test receive the upstream failure mode another test chose. CI mode first showed this as a flaky test.
+- **Before asserting the colour of an element you just clicked,** move the mouse away (`page.mouse.move(0, 0)`), or its `:hover` colour is what gets measured.
 - **Processes started by `webServer`** (dedicated ports, `reuseExistingServer: false`):
   - the stub on :4010
   - the **built** BFF on :3100, with `CACHE_TTL_MS=0`, `CACHE_MAX_STALE_MS=0`, `UPSTREAM_RETRIES=1` and a high rate limit
@@ -682,7 +684,7 @@ All server checks should pass at 100% coverage.
 
 **Verify:**
 
-- `npm run build && npm run test:e2e` gives **26 passed** in about 16s, and no servers are left on :4010, :3100 or :4180.
+- `npm run build && npm run test:e2e` gives **26 passed** in about 38s (serial), and no servers are left on :4010, :3100 or :4180. Also run `CI=true npx playwright test -c e2e/playwright.config.ts --repeat-each=3`, which should give 78 passed and none flaky.
 - `npm run e2e:live -w @bupa/e2e` gives 2 passed.
 - **Mutation check:** change the breakpoint to `width > 640px`, rebuild the web app, and the 600px test should fail. Then restore the file.
 - **On this WSL machine,** export `LD_LIBRARY_PATH=~/.cache/ms-playwright/locallibs/root/usr/lib/x86_64-linux-gnu` first (see Step 9). CI uses `npx playwright install --with-deps chromium`.

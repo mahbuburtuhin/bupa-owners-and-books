@@ -51,3 +51,12 @@
   WebKit needs extra system libraries. Revisit for wider browser support.
 - A mutation check proved the layout tests catch real regressions: moving the breakpoint to
   640px made the 600px test fail.
+
+## Notes
+
+- 2026-12-08: the suite runs with **one worker**. With several workers sharing one BFF, the
+  BFF's request coalescing ([0008](0008-in-memory-cache-with-stale-if-error.md)) could give
+  a test the upstream failure mode that a concurrent test had chosen. That's correct
+  production behaviour, because all requests are for the same resource, but it breaks the
+  per-request stub modes. A serial run takes about 38s. Three repeated CI-mode runs
+  (78 tests) passed with no flaky results.

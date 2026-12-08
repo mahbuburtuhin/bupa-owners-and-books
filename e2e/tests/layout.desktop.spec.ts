@@ -4,6 +4,8 @@ import { box, showAllBooks } from './layout.shared';
 test.describe('desktop layout (wider than 600px)', () => {
   test('uses the brand blue', async ({ page }) => {
     const { adults, getBooks } = await showAllBooks(page);
+    // Move the pointer off "Get Books" (just clicked), or its :hover colour would be measured.
+    await page.mouse.move(0, 0);
     const brand = 'rgb(0, 121, 200)';
     await expect(page.getByRole('banner')).toHaveCSS('background-color', brand);
     await expect(adults.getByRole('heading')).toHaveCSS('background-color', brand);

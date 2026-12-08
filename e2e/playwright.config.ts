@@ -52,7 +52,12 @@ const webServer = {
 
 export default defineConfig({
   testDir: './tests',
-  fullyParallel: true,
+  // One worker: all tests share one BFF, which coalesces concurrent upstream refreshes into a
+  // single call made with the first caller's request ID (ADR 0008). In parallel, a test could
+  // receive the upstream failure mode another test chose. Serial runs keep each test's
+  // upstream behaviour its own.
+  fullyParallel: false,
+  workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',

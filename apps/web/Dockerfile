@@ -18,7 +18,7 @@ COPY apps/web apps/web
 RUN npm run build -w @bupa/web
 
 # ---- runtime: static files served by nginx as a non-root user (uid 101, port 8080) ----
-FROM nginxinc/nginx-unprivileged:1.30-alpine3.24 AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine3.24 AS runtime
 COPY apps/web/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY apps/web/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html

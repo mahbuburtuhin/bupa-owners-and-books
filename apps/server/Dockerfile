@@ -3,7 +3,7 @@
 # Image tags are literal (not ARGs) so Dependabot can keep them up to date.
 
 # ---- deps: dependencies for the build (server + shared contract only) -----------------
-FROM node:26.14-alpine3.25 AS deps
+FROM node:26.15-alpine3.25 AS deps
 WORKDIR /app
 # Every workspace manifest is needed for `npm ci` to match the lockfile.
 COPY package.json package-lock.json .npmrc ./
@@ -22,7 +22,7 @@ COPY apps/server apps/server
 RUN npm run build -w @bupa/server
 
 # ---- runtime: production dependencies + the bundle, as a non-root user ----------------
-FROM node:26.14-alpine3.25 AS runtime
+FROM node:26.15-alpine3.25 AS runtime
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000

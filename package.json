@@ -37,19 +37,19 @@
     "*.{json,md,css,yml,yaml,html}": "prettier --write"
   },
   "devDependencies": {
-    "@eslint-react/eslint-plugin": "^5.30.8",
+    "@eslint-react/eslint-plugin": "^5.30.9",
     "@eslint/js": "^10.0.1",
     "concurrently": "^10.1.0",
-    "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-jsx-a11y-x": "^0.2.1",
-    "eslint-plugin-playwright": "^2.12.2",
+    "eslint-plugin-playwright": "^2.12.3",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.3",
-    "prettier": "^3.10.2",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   },
   "allowScripts": {
     "esbuild": false

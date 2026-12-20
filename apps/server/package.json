@@ -19,19 +19,19 @@
     "@fastify/etag": "^6.2.2",
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.3.0",
-    "@fastify/swagger": "^9.9.6",
+    "@fastify/swagger": "^9.10.0",
     "@fastify/swagger-ui": "^6.1.5",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.10",
     "fastify-type-provider-zod": "^7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@bupa/shared": "^1.0.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "pino-pretty": "^13.2.0",
-    "tsdown": "^0.23.8",
-    "tsx": "^4.23.15",
+    "tsdown": "^0.23.10",
+    "tsx": "^4.23.16",
     "vitest": "^5.1.2"
   }
 }

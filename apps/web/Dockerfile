@@ -3,7 +3,7 @@
 # Image tags are literal (not ARGs) so Dependabot can keep them up to date.
 
 # ---- build: type-check and bundle the SPA ---------------------------------------------
-FROM node:26.14-alpine3.25 AS build
+FROM node:26.15-alpine3.25 AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY apps/server/package.json apps/server/
